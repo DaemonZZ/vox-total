@@ -31,13 +31,13 @@ Reply in the user's language. Everything channel-specific (voice, pronouns, bann
 - **Idea** → `references/entry-idea.md`
 - **Source video (URL)** → `references/entry-source.md`
 
-Both end at the same artifact: `02_clusters.md` (3–5 clusters, one recommended). **Stop: user picks a cluster and a length.**
+**Order is fixed: step 1 (keywords) comes before clusters, on both paths.** Both end at the same artifact: `02_clusters.md` (3–5 clusters, one recommended). **Stop: user picks a cluster and a length.**
 
 ## Steps (each [User] gate = stop and wait for an explicit OK)
 | # | Step | Artifact | Gate |
 |---|---|---|---|
 | 0 | Source notes (source path only): chapters, claims that are wrong or exaggerated | `00_source_notes.md` | |
-| 1 | Keywords: 150–200 terms from autocomplete, top results, trend data | `01_keywords.md` | |
+| 1 | Keywords (before clusters): 150–200 terms from autocomplete, top results, trend data | `01_keywords.md` | |
 | 2 | Clusters | `02_clusters.md` | [User] choose |
 | 3 | Style analysis: what to learn from the source or from top videos (structure, not sentences) | `03_style_analysis.md` | |
 | 4 | Outline: lens, refrain, seeds planted/paid off, tone map, syllable budget, open questions | `04_outline.md` | [User] approve outline + answer questions |
@@ -54,8 +54,11 @@ Detail for steps 4–8: `references/pipeline.md`. Review rubric: `references/rev
 - **Every number, case, date, law is verified** in step 7; cases state their legal status (convicted, settled without admission, ongoing, allegation).
 - **No predictions, no investment/medical/legal advice** unless `style.json` explicitly allows it.
 - **Sensitive words** use the replacement table in `style.json`; still say clearly what happened.
-- When the toggle is on, run the checker before showing any draft: `python3 ~/.vox-total/plugin/skills/script/check_script.py" <draft> --style <style.json> [--source <source transcript>] [--notebook <notebook.md>]`. Fix every ERROR; read every REVIEW line and decide.
-- Approved parts go into a shared review document for the user (the storage backend's doc type), one update per part.
+- When the toggle is on, run the checker before showing any draft: `python3 ~/.vox-total/plugin/skills/script/check_script.py <draft> --style <style.json> [--source <source transcript>] [--notebook <notebook.md>]`. Fix every ERROR; read every REVIEW line and decide.
+- **Review document = a Google Doc** (never .txt/.md) when storage is Drive; local storage uses the backend's doc type. Create it after the outline, append each part right after it is approved, and send the link when asking the user to decide. Plain files are working copies only.
+- **Gates are enforced by the tool.** `gate approve` refuses when the required files are missing or the previous gate is not approved (`cluster_chosen` needs 01 and 02; `outline_approved` needs 03 and 04; `part:N` needs `pN.txt` and part N-1 approved; `review_decision` needs `06_review_v1.md` and `06_review_v2.md`; `factcheck_passed` needs `09_factcheck.md`; `script_locked` needs `08_final.txt`). Write the artifact first, approve each part right after writing it (never batch), and never approve a later gate to get around an earlier one.
+- **Review needs at least 2 rounds**: score v1, apply fixes into v2, score v2 again; more rounds until the average rises by 0.1 or less. Approve `review_decision` only after all agreed fixes are applied and the checker is re-run.
+- `studio.py progress` lists a step under `xong` only when its file exists and its lock gate is approved; `co_file_nhung_chua_chot` means the file exists but the user has not locked it yet.
 
 ## After lock
 Append an entry to `notebook.md` (jokes invented, phrases used, user feedback, "avoid next time"), then hand over to skill `produce` (and `seo` for metadata).

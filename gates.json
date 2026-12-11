@@ -18,40 +18,78 @@
       "id": "cluster_chosen",
       "skill": "script",
       "type": "user",
-      "label": "Chọn cụm nội dung và độ dài"
+      "label": "Chọn cụm nội dung và độ dài",
+      "requires": [
+        "script/01_keywords.md",
+        "script/02_clusters.md"
+      ],
+      "after": []
     },
     {
       "id": "outline_approved",
       "skill": "script",
       "type": "user",
-      "label": "Duyệt dàn ý và trả lời các câu hỏi Q"
+      "label": "Duyệt dàn ý và trả lời các câu hỏi Q",
+      "requires": [
+        "script/03_style_analysis.md",
+        "script/04_outline.md"
+      ],
+      "after": [
+        "cluster_chosen"
+      ]
     },
     {
       "id": "part:*",
       "skill": "script",
       "type": "agent",
       "label": "Phần đã viết đạt: máy soát 0 lỗi, trong ±15% ngân sách âm tiết, bám dàn ý",
-      "escalate_if": "đổi lăng kính/điệp khúc so với dàn ý; vượt ngân sách quá 25%; chạm chủ đề nhạy cảm hoặc nạn nhân thật; người dùng đã nói muốn tự duyệt phần này"
+      "escalate_if": "đổi lăng kính/điệp khúc so với dàn ý; vượt ngân sách quá 25%; chạm chủ đề nhạy cảm hoặc nạn nhân thật; người dùng đã nói muốn tự duyệt phần này",
+      "requires": [
+        "script/p{N}.txt"
+      ],
+      "after": [
+        "outline_approved"
+      ]
     },
     {
       "id": "review_decision",
       "skill": "script",
       "type": "agent",
       "label": "Áp dụng mục sửa sau vòng đánh giá",
-      "escalate_if": "mục đổi ý chính, thêm/bỏ cả đoạn, hoặc đổi giọng; mục loại 'không bắt buộc' thì agent được bỏ qua"
+      "escalate_if": "mục đổi ý chính, thêm/bỏ cả đoạn, hoặc đổi giọng; mục loại 'không bắt buộc' thì agent được bỏ qua",
+      "requires": [
+        "script/05_merged_v1.txt",
+        "script/06_review_v1.md",
+        "script/06_review_v2.md"
+      ],
+      "after": [
+        "outline_approved"
+      ]
     },
     {
       "id": "factcheck_passed",
       "skill": "script",
       "type": "agent",
       "label": "Kiểm chứng xong, mọi số liệu có nguồn hoặc đã sửa/bỏ",
-      "escalate_if": "phải bỏ một luận điểm chính; vụ việc về người thật chưa rõ trạng thái pháp lý; nguồn mâu thuẫn nhau"
+      "escalate_if": "phải bỏ một luận điểm chính; vụ việc về người thật chưa rõ trạng thái pháp lý; nguồn mâu thuẫn nhau",
+      "requires": [
+        "script/09_factcheck.md"
+      ],
+      "after": [
+        "review_decision"
+      ]
     },
     {
       "id": "script_locked",
       "skill": "script",
       "type": "user",
-      "label": "Chốt kịch bản"
+      "label": "Chốt kịch bản",
+      "requires": [
+        "script/08_final.txt"
+      ],
+      "after": [
+        "factcheck_passed"
+      ]
     },
     {
       "id": "voice_ready",

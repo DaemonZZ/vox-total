@@ -85,6 +85,16 @@ def _gate(gid):
 def _known(gid):
     return any(g['id'] == gid or (g['id'].endswith('*') and gid.startswith(g['id'][:-1])) for g in _gates())
 
+def _prereq(d, g, gid, st):
+    """Chặn duyệt cổng khi thiếu file bắt buộc hoặc cổng trước chưa duyệt."""
+    n = gid.split(':', 1)[1] if ':' in gid else ''
+    miss = [r.replace('{N}', n) for r in g.get('requires', []) if not os.path.exists(os.path.join(d, r.replace('{N}', n)))]
+    if miss: sys.exit('chưa thể duyệt %s, thiếu file: %s' % (gid, ', '.join(miss)))
+    need = [x for x in g.get('after', []) if x not in st]
+    if gid.startswith('part:') and n.isdigit() and int(n) > 0 and 'part:%d' % (int(n) - 1) not in st:
+        need.append('part:%d' % (int(n) - 1))
+    if need: sys.exit('chưa thể duyệt %s, cần duyệt trước: %s' % (gid, ', '.join(need)))
+
 def cmd_gate(a):
     import datetime
     d = _vdir(a.so); f = os.path.join(d, 'gates.json')
@@ -106,6 +116,7 @@ def cmd_gate(a):
         if a.by == 'agent' and (g['type'] == 'user' or strict):
             sys.exit('this gate needs the user (type=%s, auto mode %s): ask them, then approve --by user' % (g['type'], 'off' if strict else 'on'))
         if a.by == 'agent' and not a.note: sys.exit('agent decisions need --note with the reason')
+        _prereq(d, g, a.gate, st)
         st[a.gate] = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': a.by, 'note': a.note or ''}
     elif a.action == 'reset':
         st.pop(a.gate, None)
@@ -288,18 +299,24 @@ def cmd_new_video(a):
     print(d)
 
 def cmd_progress(a):
+    import glob
     c = load(); d = os.path.join(work_root(c), c.get('channel',''), a.so)
     if not os.path.isdir(d): sys.exit('no video folder')
     has = lambda p: os.path.exists(os.path.join(d, p))
-    steps = [('script', has('script/08_final.txt')), ('produce', bool(__import__('glob').glob(os.path.join(d, 'out', '*_1080p.mp4')))),
-             ('thumbnail', has('thumb/ngang_co_chu.png')), ('seo', has('script/10_metadata.md'))]
-    nxt = next((n for n, ok in steps if not ok), 'publish')
     gf = os.path.join(d, 'gates.json'); st = json.load(open(gf, encoding='utf-8')) if os.path.exists(gf) else {}
+    # xong = có file VÀ cổng chốt của bước đã duyệt
+    steps = [('script', has('script/08_final.txt'), 'script_locked'),
+             ('produce', bool(glob.glob(os.path.join(d, 'out', '*_1080p.mp4'))), 'final_rendered'),
+             ('thumbnail', has('thumb/ngang_co_chu.png'), 'thumb_approved'),
+             ('seo', has('script/10_metadata.md'), 'chapters_filled')]
+    done = [n for n, ok, g in steps if ok and g in st]
+    wait = [{'buoc': n, 'cho_chot': g} for n, ok, g in steps if ok and g not in st]
+    nxt = next((n for n, ok, g in steps if not (ok and g in st)), 'publish')
     strict = _auto(d) is not True
     todo = [g for g in _gates() if g['skill'] == nxt and '*' not in g['id'] and g['id'] not in st]
     pend = [g['id'] for g in todo if g['type'] == 'user' or strict]
     auto = [g['id'] for g in todo if g['type'] == 'agent' and not strict]
-    print(json.dumps({'thu_muc': d, 'buoc_tiep': nxt, 'auto_mode': _auto(d), 'cho_nguoi_dung_xac_nhan': pend, 'agent_tu_quyet': auto, 'xong': [n for n, ok in steps if ok]}, ensure_ascii=False))
+    print(json.dumps({'thu_muc': d, 'buoc_tiep': nxt, 'auto_mode': _auto(d), 'cho_nguoi_dung_xac_nhan': pend, 'agent_tu_quyet': auto, 'xong': done, 'co_file_nhung_chua_chot': wait}, ensure_ascii=False))
 
 def main():
     p = argparse.ArgumentParser(); sp = p.add_subparsers(dest='cmd', required=True)
