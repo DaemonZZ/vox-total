@@ -1,0 +1,15 @@
+{
+  "language": "vi",
+  "style_check": true,
+  "max_sentence_words": 32,
+  "min_sentence_words": 0,
+  "numbers": "spell",
+  "source_overlap_words": 6,
+  "formal_words": ["tuy nhiên", "do đó", "bởi lẽ", "vì vậy", "ngoài ra", "bên cạnh đó"],
+  "regional_words": [],
+  "banned_words": [],
+  "relative_time_words": ["năm nay", "năm ngoái"],
+  "sensitive": {},
+  "ordinal_openers": "^(đầu tiên|thứ (hai|ba|tư|năm)|cuối cùng|một là|hai là)",
+  "conversational_regex": "\\b(nhé|đấy|chứ|ấy|thôi|luôn|cơ|bạn|đâu)\\b"
+}

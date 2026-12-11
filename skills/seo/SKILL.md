@@ -1,0 +1,31 @@
+---
+name: seo
+description: Research keywords and write the video metadata: main keyword, title options, description with real chapter timestamps, tags, checked against YouTube limits. Use for "SEO", "metadata", "title and description", "tags", "chapters".
+---
+Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` (the link is created at session start).
+
+
+# SEO and metadata
+
+Reply in the user's language. Language, tone and legal wording come from the channel profile and `style/voice.md`. Output goes into the video's `script/10_metadata.md` (template: `references/metadata-template.md`) and `script/tags.txt`.
+
+## Gates (saved per video; types and auto-mode rules as in skill `script`)
+| Gate | Type | Meaning |
+|---|---|---|
+| `seo_title` | **user** | The user picks the title (and thumbnail text if still open) and approves the metadata. |
+| `chapters_filled` | **agent** | Chapter times come from the **final** SRT, each checked by reading the cues around it. Escalate if any chapter is more than 10 s off the real content. |
+Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice / evidence>"`.
+
+## Steps
+1. **Research the main keyword** (`references/research.md`): autocomplete for 3–5 seed terms, the top 10 results, tags of top videos. Save raw evidence next to the metadata (`script/data/seo_suggest.md`, `seo_top.md`, `seo_tags.md`). Choose the main keyword by what people really type and what top videos leave unanswered; write down the gap.
+2. **Draft** the metadata from the template: main + secondary keywords, 3 title options, description, 12–25 tags. Title rules: pain + curiosity + specifics, main keyword first, ≤ 70 chars, truthful (see the thumbnail skill's `titles.md`, the same rules). Description: keyword and promise within the first 160 characters, bullet list of what the video covers, chapters, a note on what the video is not, fictional characters, legal status and data dates, and sources.
+3. **Tags**: `scripts/check_tags.py script/tags.txt` → 0 errors, aim to use 350–500 characters; every tag should be something a viewer would search or a real topic/name in the video. No competitor channel names, no misleading tags.
+4. **Chapters** (only once the final SRT exists): list the chapter openers from the storyboard/script parts, then `python3 scripts/chapters.py data/fixed.srt "<opening words>" …` to get times; read the cues near each time; write them into the description and the chapters section.
+5. **Check**: `python3 scripts/check_metadata.py script/10_metadata.md --keyword "<main keyword>"` → 0 errors.
+6. Show the three titles with reasons and a recommendation → **user** `seo_title`. After the final SRT: agent `chapters_filled`.
+7. Hand over to `publish` (the metadata becomes a doc in the delivery folder). If the thumbnail text changed, record the one actually used in section 2.
+
+## Rules
+- Never write claims the video does not support; no health, money or legal promises; no keyword stuffing; no clickbait that the script cannot back.
+- Cases about people or companies state the legal status; a hypothetical character is labelled as such.
+- Keep research evidence; do not say "trending" without a source and date. If a data source is unavailable (rate limit, no credit), say which one and what you used instead.

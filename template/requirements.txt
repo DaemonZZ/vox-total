@@ -1,0 +1,7 @@
+playwright
+numpy
+scipy
+pillow
+soundfile
+opencv-python-headless<5
+sherpa-onnx

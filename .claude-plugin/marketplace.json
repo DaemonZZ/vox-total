@@ -1,0 +1,7 @@
+{
+  "name": "vox-total",
+  "owner": { "name": "vox-total" },
+  "plugins": [
+    { "name": "vox-total", "source": "./", "description": "Quy trình làm video YouTube trọn gói: kịch bản → dựng → thumbnail → SEO → xuất." }
+  ]
+}

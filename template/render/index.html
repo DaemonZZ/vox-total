@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url(fonts/Anton-Regular.ttf)}
+@font-face{font-family:Lora;src:url(fonts/Lora-Variable.ttf);font-weight:400 700}
+@font-face{font-family:Lora;src:url(fonts/Lora-Italic-Variable.ttf);font-weight:400 700;font-style:italic}
+@font-face{font-family:Fira;src:url(fonts/FiraSans-Bold.ttf);font-weight:700}
+@font-face{font-family:Fira;src:url(fonts/FiraSans-ExtraBold.ttf);font-weight:800}
+@font-face{font-family:Fira;src:url(fonts/FiraSans-Medium.ttf);font-weight:500}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+.scene{position:absolute;inset:0;background:url(paper.png);overflow:hidden;display:none}
+.scene.dark{background:#1b1a1d}
+.scene.dark::before{content:"";position:absolute;inset:0;background:url(paper.png);mix-blend-mode:multiply;opacity:.25}
+.cam{position:absolute;inset:0;transform-origin:50% 50%}
+.abs{position:absolute}
+.card{position:absolute;background:#FBF8F1;box-shadow:0 14px 28px rgba(40,25,10,.28),0 2px 4px rgba(40,25,10,.25)}
+.tape{position:absolute;background:#161616;color:#F4EFE4;font-family:Anton;letter-spacing:2px;padding:6px 22px 8px;white-space:nowrap}
+.stamp{position:absolute;color:#C9302A;border:9px solid #C9302A;font-family:Anton;text-align:center;line-height:1;padding:14px 30px;white-space:nowrap;
+  -webkit-mask-image:url(inkmask.png);-webkit-mask-size:600px 600px;mix-blend-mode:multiply}
+.hl{position:relative;white-space:nowrap;isolation:isolate}
+.hl>.mark{position:absolute;left:-10px;right:-10px;top:18%;bottom:4%;background:#F5CF2E;z-index:-1;transform-origin:left center;transform:scaleX(0) skewX(-4deg);
+  border-radius:6px 14px 8px 12px;opacity:.92}
+#grain{position:absolute;inset:-64px;background:url(grain.png);mix-blend-mode:multiply;pointer-events:none;z-index:50;opacity:.9}
+.lbl{font-family:Fira;font-weight:800;letter-spacing:6px;color:#2A2622;white-space:nowrap}
+.src{position:absolute;font-family:Fira;font-weight:500;font-size:24px;letter-spacing:1px;color:#6d655a;white-space:nowrap}
+.serif{font-family:Lora;font-weight:700;color:#161412}
+.ital{font-family:Lora;font-style:italic;font-weight:600;color:#1d1a17}
+.anton{font-family:Anton;color:#151515;line-height:1}
+.ph{width:100%;height:100%;object-fit:cover;filter:contrast(1.06) saturate(1.08);display:block}
+.ph.bw{filter:grayscale(1) contrast(1.18) brightness(1.03)}
+.phwrap{position:absolute;overflow:hidden;background:#ddd}
+.phwrap::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,.08) 1.2px,transparent 1.6px) 0 0/7px 7px;mix-blend-mode:multiply}
+.bars i{display:block;height:15px;background:#D8D0C0;border-radius:3px;margin:16px 0}
+.pin{position:absolute;width:30px;height:30px;margin:-30px 0 0 -15px}
+.dot{position:absolute;border-radius:50%}
+</style></head><body>
+<div id="stage"></div>
+<div id="grain"></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="2.1" fill="#fff" opacity=".22"/></pattern>
+ <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="3" seed="3"/><feDisplacementMap in="SourceGraphic" scale="22"/></filter>
+</defs></svg>
+<script src="words.js"></script>
+<script src="maps.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const C=x=>Math.max(0,Math.min(1,x));
+const P=(t,a,d)=>C((t-a)/d);
+const eOut=x=>1-Math.pow(1-x,3);
+const eIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eBack=x=>{const c1=2.0,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,x)=>a+(b-a)*x;
+function rnd(s){let x=Math.sin(s*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+// ---------- word timing ----------
+const norm=s=>s.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}%]/gu,'');
+const MISS=[];
+function at(word,after,shift){const w=norm(word);for(const [x,t] of WD){if(t>=after-0.05&&norm(x)===w)return t+(shift||0)}{const k=word+"@"+after;if(!MISS.includes(k))MISS.push(k)}return after+(shift||0)}
+// ---------- SFX log ----------
+const SFX=new Map();let COLLECT=false;
+function sfx(type,t,vol){if(COLLECT){const k=type+'@'+t.toFixed(2);if(!SFX.has(k))SFX.set(k,{type,t:+t.toFixed(3),vol:vol||1})}}
+// ---------- helpers ----------
+function tornClip(seed){const pts=[];const n=26;
+  for(let i=0;i<=n;i++)pts.push(`${i/n*100}% ${rnd(seed+i)*1.6}%`);
+  for(let i=1;i<=n;i++)pts.push(`${100-rnd(seed+40+i)*1.2}% ${i/n*100}%`);
+  for(let i=n;i>=0;i--)pts.push(`${i/n*100}% ${100-rnd(seed+80+i)*1.6}%`);
+  for(let i=n;i>=1;i--)pts.push(`${rnd(seed+120+i)*1.2}% ${i/n*100}%`);
+  return `polygon(${pts.join(',')})`}
+const TONES=['#D8C4A8','#BCCDD1','#D9B7A6','#C7D2BC','#CDBFD6'];
+function sil(kind,tone){const hair={
+  short:'<path d="M56 86 C52 40 82 28 104 30 C132 30 150 48 146 88 C140 66 120 58 100 60 C80 60 64 68 56 86Z"/>',
+  long:'<path d="M50 96 C40 36 84 26 102 28 C136 28 160 50 152 100 C156 140 160 170 168 196 L36 196 C44 170 46 140 50 96Z"/>',
+  bun:'<circle cx="100" cy="34" r="22"/><path d="M58 84 C56 50 80 40 100 40 C124 40 146 52 142 84 C130 64 70 64 58 84Z"/>',
+  cap:'<path d="M54 80 C54 44 80 34 100 34 C126 34 148 46 148 80 Z"/><path d="M140 76 L184 84 L146 90Z"/>'}[kind];
+ return `<svg viewBox="0 0 200 240" width="100%" height="100%" preserveAspectRatio="xMidYMax slice" style="display:block">
+  <rect width="200" height="240" fill="${tone}"/>
+  <g fill="#262321">${kind==='long'?hair:''}<ellipse cx="100" cy="98" rx="42" ry="50"/><rect x="84" y="136" width="32" height="30"/>
+  <path d="M6 240 C16 176 56 158 100 158 C144 158 184 176 194 240Z"/>${kind!=='long'?hair:''}</g>
+  <g fill="url(#dots)"><ellipse cx="100" cy="98" rx="42" ry="50"/><path d="M6 240 C16 176 56 158 100 158 C144 158 184 176 194 240Z"/></g></svg>`}
+function photo(src,pos,bw){return `<div class="phwrap" style="inset:12px"><img class="ph${bw?' bw':''}" src="img/${src}" style="object-position:${pos||'50% 22%'}"></div>`}
+function show(el,on){el.style.opacity=on?1:0}
+function pop(el,t,a,dur,rot,fromY,snd){const p=P(t,a,dur);const e=eBack(p);if(snd!==0)sfx(snd||'pop',a,.7);
+ el.style.opacity=p>0?1:0;el.style.transform=`translateY(${(1-e)*(fromY||0)}px) scale(${0.6+0.4*e}) rotate(${rot||0}deg)`}
+function slap(el,t,a,rot,from){const p=P(t,a,.2);const e=eOut(p);sfx('stamp',a);
+ el.style.opacity=p>0?Math.min(1,p*3)*.93:0;el.style.transform=`scale(${(from||1.8)-((from||1.8)-1)*e}) rotate(${rot||0}deg)`}
+function sweep(el,t,a,d){sfx('marker_stroke',a,.6);el.style.transform=`scaleX(${eOut(P(t,a,d||.4))}) skewX(-4deg)`}
+function slide(el,t,a,dx,dy,rot,d,snd){const p=eOut(P(t,a,d||.45));if(snd!==0)sfx(snd||'paper_slide',a,.6);el.style.opacity=p>0?1:0;
+ el.style.transform=`translate(${(1-p)*(dx||0)}px,${(1-p)*(dy||0)}px) rotate(${rot||0}deg)`}
+function fade(el,t,a,d,dy){const p=eOut(P(t,a,d||.35));el.style.opacity=p;el.style.transform=`translateY(${(1-p)*(dy==null?20:dy)}px)`}
+function typeT(el,t,a,txt,cps,cur){const n=Math.floor(Math.max(0,(t-a))*(cps||22));sfx('typewriter',a,.5);
+ const s=txt.slice(0,Math.min(n,txt.length));const c=(cur!==false)&&t>=a&&!(n>=txt.length&&Math.floor(t*2.5)%2)?'|':'';el.textContent=s+c}
+function draw(path,t,a,d){const L=path._len||(path._len=path.getTotalLength());path.style.strokeDasharray=L;path.style.strokeDashoffset=L*(1-eIO(P(t,a,d||.6)))}
+function num(el,t,a,d,v0,v1,fmt){const p=eOut(P(t,a,d));const v=lerp(v0,v1,p);el.textContent=fmt?fmt(v):Math.round(v)}
+function cam(el,t,s,e,z0,z1,x0,x1,y0,y1){const p=eIO(P(t,s,e-s));el.style.transform=`scale(${lerp(z0,z1,p)}) translate(${lerp(x0||0,x1||0,p)}px,${lerp(y0||0,y1||0,p)}px)`}
+// ---------- scenes ----------
+const S=[];function scene(o){S.push(o)}
+const H=(s)=>s;
+</script>
+<script src="scenes.js"></script>
+<script>
+// build DOM
+const stage=$('stage');
+S.forEach((o,i)=>{const d=document.createElement('div');d.className='scene'+(o.dark?' dark':'');d.id='S'+o.n;
+ d.innerHTML=`<div class="cam" id="c${o.n}">${o.html}</div>`;stage.appendChild(d);o.el=d;o.cam=d.firstChild;o.i=i;o.z=i});
+// torn edges with drop shadow wrappers
+document.querySelectorAll('.torn').forEach((el,i)=>{el.style.clipPath=tornClip(i*13+5);const w=document.createElement('div');w.className='abs';
+ w.style.cssText='left:0;top:0;width:0;height:0;filter:drop-shadow(0 12px 14px rgba(40,25,10,.3)) drop-shadow(0 2px 2px rgba(40,25,10,.25))';
+ el.parentNode.insertBefore(w,el);w.appendChild(el);el.style.boxShadow='none';if(el.id){w.id=el.id+'W'}});
+S.forEach(o=>o.init&&o.init(o));
+const TR=0.5;
+function render(t){
+ for(let i=0;i<S.length;i++){const o=S[i];const nx=S[i+1];
+  const st=o.s-(i?TR*.5:0), en=nx?nx.s+TR*.5:1e9;
+  const vis=t>=st&&t<en;o.el.style.display=vis?'block':'none';if(!vis)continue;
+  o.el.style.zIndex=i;
+  // entrance
+  let tr='none',sh='none',fl='none';
+  if(i>0&&o.tr!=='cut'){const e=eIO(P(t,o.s-TR*.5,TR));
+   if(e<1){const d=o.tr||'R';tr=d==='R'?`translateX(${(1-e)*1990}px)`:d==='L'?`translateX(${-(1-e)*1990}px)`:d==='U'?`translateY(${(1-e)*1100}px)`:`translateY(${-(1-e)*1100}px)`;
+    sh=`0 0 50px rgba(0,0,0,${.45*(e>0?1:0)})`;
+    const pv=S[i-1];if(pv)pv.el.style.filter=`brightness(${1-.3*e})`}
+   else{const pv=S[i-1];if(pv)pv.el.style.filter='none'}
+   if(COLLECT)sfx(['whoosh','paper_slide'][i%2],o.s-TR*.5,.55)}
+  o.el.style.transform=tr;o.el.style.boxShadow=sh;
+  o.upd(t,o)}
+ const k=Math.floor(t*12);$('grain').style.transform=`translate(${Math.round(rnd(k)*60)-30}px,${Math.round(rnd(k+9)*60)-30}px)`;
+}
+function collect(){COLLECT=true;S.forEach(o=>{const nx=S[S.indexOf(o)+1];const e=nx?nx.s:o.e;for(let t=o.s-.3;t<e+.3;t+=.5)render(t)});COLLECT=false;
+ return {sfx:[...SFX.values()].sort((a,b)=>a.t-b.t),miss:MISS,scenes:S.map(o=>({n:o.n,s:o.s,e:o.e}))}}
+window.render=render;window.collect=collect;
+</script></body></html>

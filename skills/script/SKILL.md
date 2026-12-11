@@ -1,0 +1,61 @@
+---
+name: script
+description: Write a video script from an idea or a source video: keywords, clusters, outline, part-by-part drafting with an automatic style check, multi-round review, fact-check, final. Use for "write the script", "new video from this link", "script for topic X".
+---
+Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` (the link is created at session start).
+
+
+# Script pipeline
+
+Reply in the user's language. Everything channel-specific (voice, pronouns, banned words, sensitive-word table, sentence limits, past phrases) comes from the **channel style files**, never from this skill.
+
+## Before any step
+1. `python3 ~/.vox-total/plugin/bin/studio.py status` → not set up: tell the user to run `/vox-total:setup`.
+2. `python3 ~/.vox-total/plugin/bin/studio.py style-path` → prints the channel style folder, creating it from `profile-template/` if missing. It holds `style.json` (machine rules), `voice.md` (persona, tone, example moves) and `notebook.md` (log of phrases already used per video). Read `voice.md` and the last 3 entries of `notebook.md` before drafting.
+3. Video folder from `studio.py progress <id>`; write artifacts into its `script/` folder using the names in `references/pipeline.md`.
+4. Keep a short running log in `<video>/NOTES.md` (date, decision, what is pending).
+
+## Confirmation gates (saved per video, two types)
+`gates.json` lists every gate with a **type**:
+- **user**: only the user decides (choose cluster, approve outline, lock script, …). Stop, ask, and after their explicit OK run `studio.py gate approve <id> <gate> --by user --note "<what they chose>"`.
+- **agent**: the agent may decide alone when the gate's criteria are met (e.g. `part:N`: checker 0 errors, within ±15% of the syllable budget, follows the outline). Run `gate approve … --by agent --note "<evidence: counts, checker result>"`; a note is mandatory. If any `escalate_if` condition of the gate holds, treat it as a user gate: ask.
+- **Auto mode is chosen per video**, asked once by `/vox-total:new-video` and saved in `VIDEO.json` (`studio.py auto <id>` shows it, `auto <id> on|off` changes it, e.g. when the user says "stop asking" or "ask me again"). **On**: do not ask the user about agent gates; decide, record with `--note`, keep going. Still ask at user gates, and at agent gates only when an `escalate_if` condition holds. **Off**: every gate needs the user; the tool refuses `--by agent`. If the choice was never made, the tool refuses `approve` until you ask.
+- Before a step that depends on a gate: `studio.py gate check <id> <gate>` (exit 1 = not approved: decide or ask per type). `studio.py progress <id>` shows `cho_nguoi_dung_xac_nhan` and `agent_tu_quyet`. List: `gate list`; reopen: `gate reset`. A resumed session reads saved gates instead of asking again.
+- Auto mode on: report the agent decisions in one short list when you reach the next user gate or the end of the stage (what, why), so the user can reopen any of them with `gate reset`.
+- Gates in this skill: `auto_mode_choice`(user, answered at new-video), `cluster_chosen`(user), `outline_approved`(user), `part:N`(agent), `review_decision`(agent), `factcheck_passed`(agent), `script_locked`(user).
+
+## Style check toggle (per channel)
+`studio.py style-check` prints `on`/`off`; `style-check on|off` changes it (asked once in `/vox-total:setup`, gate `style_check_choice`). When off, skip the checker in step 5 and 8 and say so in the part report; voice rules in `voice.md` still apply.
+
+## Entry paths
+- **Idea** → `references/entry-idea.md`
+- **Source video (URL)** → `references/entry-source.md`
+
+Both end at the same artifact: `02_clusters.md` (3–5 clusters, one recommended). **Stop: user picks a cluster and a length.**
+
+## Steps (each [User] gate = stop and wait for an explicit OK)
+| # | Step | Artifact | Gate |
+|---|---|---|---|
+| 0 | Source notes (source path only): chapters, claims that are wrong or exaggerated | `00_source_notes.md` | |
+| 1 | Keywords: 150–200 terms from autocomplete, top results, trend data | `01_keywords.md` | |
+| 2 | Clusters | `02_clusters.md` | [User] choose |
+| 3 | Style analysis: what to learn from the source or from top videos (structure, not sentences) | `03_style_analysis.md` | |
+| 4 | Outline: lens, refrain, seeds planted/paid off, tone map, syllable budget, open questions | `04_outline.md` | [User] approve outline + answer questions |
+| 5 | Draft part by part (`p0.txt`…), run the checker after each | `pN.txt` | agent gate `part:N` (escalates per `gates.json`) |
+| 6 | Merge + expert review rounds (score, concrete fixes) | `05_merged_v1.txt`, `06_review_vN.md` | agent gate `review_decision` |
+| 7 | Fact-check every number, case, law; record sources and legal status | `09_factcheck.md` | |
+| 8 | Final | `08_final.txt` | [User] lock |
+
+Detail for steps 4–8: `references/pipeline.md`. Review rubric: `references/review.md`. Fact-check rules: `references/factcheck.md`.
+
+## Non-negotiable rules
+- **Never copy source sentences.** Learn structure and ideas, write new sentences. The checker flags any 6-word overlap.
+- **Localize** examples, people and numbers to the channel's audience from the first draft; mark invented characters as hypothetical ("suppose…").
+- **Every number, case, date, law is verified** in step 7; cases state their legal status (convicted, settled without admission, ongoing, allegation).
+- **No predictions, no investment/medical/legal advice** unless `style.json` explicitly allows it.
+- **Sensitive words** use the replacement table in `style.json`; still say clearly what happened.
+- When the toggle is on, run the checker before showing any draft: `python3 ~/.vox-total/plugin/skills/script/check_script.py" <draft> --style <style.json> [--source <source transcript>] [--notebook <notebook.md>]`. Fix every ERROR; read every REVIEW line and decide.
+- Approved parts go into a shared review document for the user (the storage backend's doc type), one update per part.
+
+## After lock
+Append an entry to `notebook.md` (jokes invented, phrases used, user feedback, "avoid next time"), then hand over to skill `produce` (and `seo` for metadata).

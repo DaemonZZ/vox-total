@@ -1,0 +1,156 @@
+{
+  "setup": [
+    {
+      "id": "style_check_choice",
+      "skill": "setup",
+      "type": "user",
+      "label": "Bật hay tắt rà soát văn phong cho kênh"
+    }
+  ],
+  "gates": [
+    {
+      "id": "auto_mode_choice",
+      "skill": "script",
+      "type": "user",
+      "label": "Bật hay tắt chế độ auto cho video này (hỏi ngay khi tạo video)"
+    },
+    {
+      "id": "cluster_chosen",
+      "skill": "script",
+      "type": "user",
+      "label": "Chọn cụm nội dung và độ dài"
+    },
+    {
+      "id": "outline_approved",
+      "skill": "script",
+      "type": "user",
+      "label": "Duyệt dàn ý và trả lời các câu hỏi Q"
+    },
+    {
+      "id": "part:*",
+      "skill": "script",
+      "type": "agent",
+      "label": "Phần đã viết đạt: máy soát 0 lỗi, trong ±15% ngân sách âm tiết, bám dàn ý",
+      "escalate_if": "đổi lăng kính/điệp khúc so với dàn ý; vượt ngân sách quá 25%; chạm chủ đề nhạy cảm hoặc nạn nhân thật; người dùng đã nói muốn tự duyệt phần này"
+    },
+    {
+      "id": "review_decision",
+      "skill": "script",
+      "type": "agent",
+      "label": "Áp dụng mục sửa sau vòng đánh giá",
+      "escalate_if": "mục đổi ý chính, thêm/bỏ cả đoạn, hoặc đổi giọng; mục loại 'không bắt buộc' thì agent được bỏ qua"
+    },
+    {
+      "id": "factcheck_passed",
+      "skill": "script",
+      "type": "agent",
+      "label": "Kiểm chứng xong, mọi số liệu có nguồn hoặc đã sửa/bỏ",
+      "escalate_if": "phải bỏ một luận điểm chính; vụ việc về người thật chưa rõ trạng thái pháp lý; nguồn mâu thuẫn nhau"
+    },
+    {
+      "id": "script_locked",
+      "skill": "script",
+      "type": "user",
+      "label": "Chốt kịch bản"
+    },
+    {
+      "id": "voice_ready",
+      "skill": "produce",
+      "type": "agent",
+      "label": "Voice, SRT và mốc từ đã có; SRT khớp kịch bản 100%",
+      "escalate_if": "credit/chi phí thực tế vượt gấp đôi ước tính hoặc lần đầu dùng nhà cung cấp này; nhà cung cấp lỗi; voice do người dùng tự gửi lệch kịch bản"
+    },
+    {
+      "id": "storyboard_approved",
+      "skill": "produce",
+      "type": "user",
+      "label": "Duyệt bảng cảnh/storyboard và cho phép dựng (một lần xác nhận, không dựng cả đợt trước mốc này)"
+    },
+    {
+      "id": "assets_collected",
+      "skill": "produce",
+      "type": "agent",
+      "label": "Đủ ảnh/clip cho mọi cảnh, không còn mục không tìm thấy",
+      "escalate_if": "thiếu ảnh cho cảnh trọng tâm; ảnh có người thật cần người dùng duyệt; ảnh/clip chưa rõ nguồn; số ảnh cần vẽ vượt giới hạn của nhà cung cấp ảnh"
+    },
+    {
+      "id": "music_ready",
+      "skill": "produce",
+      "type": "agent",
+      "label": "Nhạc nền đã tạo (nếu kênh bật nhạc)",
+      "escalate_if": "người dùng đã nêu yêu cầu nhạc riêng; chi phí vượt ước tính; nhạc tạo lỗi sau 2 lần"
+    },
+    {
+      "id": "scenes_rendered",
+      "skill": "produce",
+      "type": "agent",
+      "label": "Đã dựng hết cảnh: collect rỗng, không cảnh trống quá 2 giây, đã xem bảng ảnh tĩnh",
+      "escalate_if": "còn từ không tìm thấy sau khi sửa; cảnh nghiêm (nạn nhân, người thật) cần người dùng xem trước; render lỗi lặp lại"
+    },
+    {
+      "id": "audio_mixed",
+      "skill": "produce",
+      "type": "agent",
+      "label": "Trộn âm xong, -14 LUFS, nhạc hạ dưới giọng",
+      "escalate_if": "không đạt -14 LUFS sau khi chỉnh"
+    },
+    {
+      "id": "preview_approved",
+      "skill": "produce",
+      "type": "user",
+      "label": "Duyệt bản xem trước (hoặc nêu mục sửa theo mốc thời gian; sửa xong duyệt lại)"
+    },
+    {
+      "id": "final_rendered",
+      "skill": "produce",
+      "type": "agent",
+      "label": "Bản final 1080p có logo, đúng số khung, âm thanh đủ, đã soi khung đầu/giữa/cuối",
+      "escalate_if": "file hỏng hoặc lệch thời lượng so với voice quá 1 giây"
+    },
+    {
+      "id": "thumb_concept",
+      "skill": "thumbnail",
+      "type": "user",
+      "label": "Chọn phương án thumbnail A/B/C (luôn hỏi, kể cả auto mode, không vẽ trước mốc này)"
+    },
+    {
+      "id": "thumb_checks_passed",
+      "skill": "thumbnail",
+      "type": "agent",
+      "label": "Ảnh nền (cổng 2) và ảnh hoàn chỉnh (cổng 3, V1–V3) không còn mục ❌",
+      "escalate_if": "còn mục chưa đạt sau 3 lần vẽ lại"
+    },
+    {
+      "id": "thumb_approved",
+      "skill": "thumbnail",
+      "type": "user",
+      "label": "Duyệt thumbnail cuối"
+    },
+    {
+      "id": "seo_title",
+      "skill": "seo",
+      "type": "user",
+      "label": "Chọn tiêu đề (và chữ thumbnail nếu còn mở) và duyệt metadata"
+    },
+    {
+      "id": "chapters_filled",
+      "skill": "seo",
+      "type": "agent",
+      "label": "Mốc chương lấy từ phụ đề final, mỗi mốc đã đọc lại các cue quanh nó",
+      "escalate_if": "mốc lệch nội dung thật quá 10 giây"
+    },
+    {
+      "id": "export_verified",
+      "skill": "publish",
+      "type": "agent",
+      "label": "File đã lên nơi lưu, so khớp byte",
+      "escalate_if": "tên file trùng với file khác"
+    },
+    {
+      "id": "publish_ok",
+      "skill": "publish",
+      "type": "user",
+      "label": "Đồng ý dọn thư mục làm việc"
+    }
+  ]
+}

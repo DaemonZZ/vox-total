@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+secrets.env
+*.env
+config.json
+kenh.json
+out/
+*.mp4
+*.wav
+*.mp3
+
+# keep bundled sound effects
+!template/audio/sfx/
+!template/audio/sfx/*
