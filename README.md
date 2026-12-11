@@ -5,7 +5,7 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 
 ## Cài
 ```
-/plugin marketplace add <github-user>/vox-total
+/plugin marketplace add DaemonZZ/vox-total
 /plugin install vox-total@vox-total
 /vox-total:setup
 ```
