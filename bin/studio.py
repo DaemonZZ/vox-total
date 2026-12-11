@@ -65,6 +65,21 @@ def cmd_style_path(a):
     tpl = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'profile-template')
     for f in ('style.json', 'voice.md', 'notebook.md'):
         if not os.path.exists(os.path.join(d, f)): shutil.copy(os.path.join(tpl, f), os.path.join(d, f))
+    # bổ sung khóa mới của mẫu vào style.json cũ, không đổi khóa đã có
+    sf = os.path.join(d, 'style.json'); s = json.load(open(sf, encoding='utf-8'))
+    t = json.load(open(os.path.join(tpl, 'style.json'), encoding='utf-8'))
+    add = [k for k in t if k not in s]
+    if add:
+        for k in add: s[k] = t[k]
+        json.dump(s, open(sf, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+        print('style.json: thêm khóa mới ' + ', '.join(add), file=sys.stderr)
+    # cảnh báo khi văn phong kênh chưa có ở đâu cả
+    blank = open(os.path.join(d, 'voice.md'), encoding='utf-8').read().strip() == open(os.path.join(tpl, 'voice.md'), encoding='utf-8').read().strip()
+    refs = [os.path.expanduser(r) for r in s.get('style_refs', [])]
+    gone = [r for r in refs if not os.path.exists(r)]
+    if gone: print('CẢNH BÁO: style_refs trỏ tới file không có: ' + ', '.join(gone), file=sys.stderr)
+    if blank and not [r for r in refs if os.path.exists(r)]:
+        print('CẢNH BÁO: voice.md vẫn là mẫu trống và style_refs rỗng: kênh chưa có văn phong. Hỏi người dùng văn phong nằm ở đâu (ghi vào style_refs) hoặc điền voice.md trước khi viết.', file=sys.stderr)
     print(d)
 
 def _gates():
@@ -285,7 +300,22 @@ def cmd_profile(a): print(json.dumps(load(), ensure_ascii=False, indent=2))
 def cmd_new_video(a):
     c = load(); m = missing(c)
     if m: sys.exit('chưa setup, thiếu: ' + ', '.join(m))
+    import datetime
     d = os.path.join(work_root(c), c['channel'], ('short-' if a.short else '') + a.so)
+    old = [f for f in ('VIDEO.json', 'gates.json') if os.path.exists(os.path.join(d, f))]
+    if old and not a.redo:
+        sys.exit('video %s đã có (%s). Đây là làm lại? Hỏi người dùng rồi chạy lại với --redo: thư mục cũ được đổi tên giữ lại, '
+                 'không ghi đè cổng đã duyệt.' % (a.so, ', '.join(old)))
+    if old and a.redo:
+        bak = d + '.cu-' + datetime.datetime.now().strftime('%Y%m%d-%H%M')
+        os.rename(d, bak)
+        print('đã chuyển thư mục cũ sang: ' + bak, file=sys.stderr)
+        dest = _dest(c, a.so)
+        if os.path.isdir(dest) and os.listdir(dest):
+            print('CÒN FILE CŨ ở nơi lưu (%s): %s. Hỏi người dùng giữ, đổi tên hay xóa; cũng hỏi về tài liệu cũ ở nơi khác của kênh '
+                  '(Doc duyệt, bản chốt, kiểm chứng) và mục sổ tay của lần làm trước.' % (dest, ', '.join(sorted(os.listdir(dest)))), file=sys.stderr)
+        else:
+            print('Nhắc: hỏi người dùng về tài liệu cũ của lần làm trước (Doc duyệt, bản chốt, kiểm chứng, mục sổ tay).', file=sys.stderr)
     for sub in ('script','data','assets','out','thumb'): os.makedirs(os.path.join(d, sub), exist_ok=True)
     eng = os.path.join(ROOT, 'template')
     for sub in ('render', 'srt', 'scripts', 'audio', 'rig'):
@@ -293,10 +323,24 @@ def cmd_new_video(a):
     shutil.copy(os.path.join(eng, 'requirements.txt'), d)
     if not a.auto: sys.exit('ask the user: turn AUTO mode on for this video? (on = agent decides agent-type gates itself; off = asks at every gate). Then rerun with --auto on|off')
     json.dump({'so':a.so,'short':a.short,'kenh':c['channel'],'auto':a.auto == 'on'}, open(os.path.join(d,'VIDEO.json'),'w'), indent=2)
-    import datetime
     json.dump({'auto_mode_choice': {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': 'user', 'note': 'auto ' + a.auto}},
               open(os.path.join(d, 'gates.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print(d)
+
+def _repeat_ids(d, g, st):
+    """Cổng lặp (vd part:*): từng phần đã có file mà chưa duyệt; chưa có phần nào thì trả lại mẫu part:*."""
+    import glob, re
+    pre = g['id'][:-1]
+    req = next((r for r in g.get('requires', []) if '{N}' in r), None)
+    ns = []
+    if req:
+        pat = re.compile(re.escape(req).replace(re.escape('{N}'), r'(\d+)') + '$')
+        for p in glob.glob(os.path.join(d, req.replace('{N}', '*'))):
+            m = pat.match(os.path.relpath(p, d).replace(os.sep, '/'))
+            if m: ns.append(int(m.group(1)))
+    ids = [pre + str(n) for n in sorted(ns) if pre + str(n) not in st]
+    if not ids and not any(k.startswith(pre) for k in st): ids = [g['id']]
+    return ids
 
 def cmd_progress(a):
     import glob
@@ -313,9 +357,15 @@ def cmd_progress(a):
     wait = [{'buoc': n, 'cho_chot': g} for n, ok, g in steps if ok and g not in st]
     nxt = next((n for n, ok, g in steps if not (ok and g in st)), 'publish')
     strict = _auto(d) is not True
-    todo = [g for g in _gates() if g['skill'] == nxt and '*' not in g['id'] and g['id'] not in st]
-    pend = [g['id'] for g in todo if g['type'] == 'user' or strict]
-    auto = [g['id'] for g in todo if g['type'] == 'agent' and not strict]
+    todo = []
+    for g in _gates():
+        if g['skill'] != nxt: continue
+        if '*' not in g['id']:
+            if g['id'] not in st: todo.append((g['id'], g))
+            continue
+        todo += [(i, g) for i in _repeat_ids(d, g, st)]
+    pend = [i for i, g in todo if g['type'] == 'user' or strict]
+    auto = [i for i, g in todo if g['type'] == 'agent' and not strict]
     print(json.dumps({'thu_muc': d, 'buoc_tiep': nxt, 'auto_mode': _auto(d), 'cho_nguoi_dung_xac_nhan': pend, 'agent_tu_quyet': auto, 'xong': done, 'co_file_nhung_chua_chot': wait}, ensure_ascii=False))
 
 def main():
@@ -335,7 +385,7 @@ def main():
     sp.add_parser('style-path').set_defaults(f=cmd_style_path)
     s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.set_defaults(f=cmd_gate)
     s = sp.add_parser('style-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_style_check)
-    s = sp.add_parser('new-video'); s.add_argument('--auto', choices=['on','off']); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
+    s = sp.add_parser('new-video'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)
     a = p.parse_args(); a.f(a)
 main()

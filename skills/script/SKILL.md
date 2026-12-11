@@ -11,7 +11,7 @@ Reply in the user's language. Everything channel-specific (voice, pronouns, bann
 
 ## Before any step
 1. `python3 ~/.vox-total/plugin/bin/studio.py status` → not set up: tell the user to run `/vox-total:setup`.
-2. `python3 ~/.vox-total/plugin/bin/studio.py style-path` → prints the channel style folder, creating it from `profile-template/` if missing. It holds `style.json` (machine rules), `voice.md` (persona, tone, example moves) and `notebook.md` (log of phrases already used per video). Read `voice.md` and the last 3 entries of `notebook.md` before drafting.
+2. `python3 ~/.vox-total/plugin/bin/studio.py style-path` → prints the channel style folder, creating it from `profile-template/` if missing. It holds `style.json` (machine rules), `voice.md` (persona, tone, example moves) and `notebook.md` (log of phrases already used per video). Read `voice.md`, **every file listed in `style.json` → `style_refs`** (the channel's own handbooks: tone, sensitive-word table, past phrases, house rules; when they conflict with this skill, the channel files win), and the last 3 entries of `notebook.md` before drafting. If `style-path` prints a warning that `voice.md` is still the blank template and `style_refs` is empty, stop and ask the user where the channel's style lives (add the paths to `style_refs`) or fill `voice.md` together; never draft on a blank style.
 3. Video folder from `studio.py progress <id>`; write artifacts into its `script/` folder using the names in `references/pipeline.md`.
 4. Keep a short running log in `<video>/NOTES.md` (date, decision, what is pending).
 
@@ -42,7 +42,7 @@ Reply in the user's language. Everything channel-specific (voice, pronouns, bann
 | 3 | Style analysis: what to learn from the source or from top videos (structure, not sentences) | `03_style_analysis.md` | |
 | 4 | Outline: lens, refrain, seeds planted/paid off, tone map, syllable budget, open questions | `04_outline.md` | [User] approve outline + answer questions |
 | 5 | Draft part by part (`p0.txt`…), run the checker after each | `pN.txt` | agent gate `part:N` (escalates per `gates.json`) |
-| 6 | Merge + expert review rounds (score, concrete fixes) | `05_merged_v1.txt`, `06_review_vN.md` | agent gate `review_decision` |
+| 6 | Merge + expert review rounds (score, concrete fixes), last round by an independent reviewer | `05_merged_v1.txt`, `06_review_vN.md`, `06_review_independent.md` | agent gate `review_decision` |
 | 7 | Fact-check every number, case, law; record sources and legal status | `09_factcheck.md` | |
 | 8 | Final | `08_final.txt` | [User] lock |
 
@@ -54,11 +54,15 @@ Detail for steps 4–8: `references/pipeline.md`. Review rubric: `references/rev
 - **Every number, case, date, law is verified** in step 7; cases state their legal status (convicted, settled without admission, ongoing, allegation).
 - **No predictions, no investment/medical/legal advice** unless `style.json` explicitly allows it.
 - **Sensitive words** use the replacement table in `style.json`; still say clearly what happened.
-- When the toggle is on, run the checker before showing any draft: `python3 ~/.vox-total/plugin/skills/script/check_script.py <draft> --style <style.json> [--source <source transcript>] [--notebook <notebook.md>]`. Fix every ERROR; read every REVIEW line and decide.
+- **Calls to action** follow `style.json` → `cta`: `end_comment` (one comment question after the refrain is answered) and `soft_subscribe_after_opening` (`off`; `flexible` = one or two natural sentences inviting a subscribe, woven into the story near the end of the opening, wording free; `required`). Put both in the outline so the user approves them there.
+- When the toggle is on, run the checker before showing any draft: `python3 ~/.vox-total/plugin/skills/script/check_script.py <draft> --style <style.json> [--source <source transcript>] [--notebook <notebook.md>] [--video <id>]` (`--video` skips the notebook entry of the video being checked, so its own phrases are not flagged after lock; it is inferred from a `<id>/script/` path). Fix every ERROR; read every REVIEW line and decide.
 - **Review document = a Google Doc** (never .txt/.md) when storage is Drive; local storage uses the backend's doc type. Create it after the outline, append each part right after it is approved, and send the link when asking the user to decide. Plain files are working copies only.
-- **Gates are enforced by the tool.** `gate approve` refuses when the required files are missing or the previous gate is not approved (`cluster_chosen` needs 01 and 02; `outline_approved` needs 03 and 04; `part:N` needs `pN.txt` and part N-1 approved; `review_decision` needs `06_review_v1.md` and `06_review_v2.md`; `factcheck_passed` needs `09_factcheck.md`; `script_locked` needs `08_final.txt`). Write the artifact first, approve each part right after writing it (never batch), and never approve a later gate to get around an earlier one.
-- **Review needs at least 2 rounds**: score v1, apply fixes into v2, score v2 again; more rounds until the average rises by 0.1 or less. Approve `review_decision` only after all agreed fixes are applied and the checker is re-run.
+- **Gates are enforced by the tool.** `gate approve` refuses when the required files are missing or the previous gate is not approved (`cluster_chosen` needs 01 and 02; `outline_approved` needs 03 and 04; `part:N` needs `pN.txt` and part N-1 approved; `review_decision` needs `06_review_v1.md`, `06_review_v2.md` and `06_review_independent.md`; `factcheck_passed` needs `09_factcheck.md`; `script_locked` needs `08_final.txt`). Write the artifact first, approve each part right after writing it (never batch), and never approve a later gate to get around an earlier one.
+- **Review needs at least 2 rounds**: score v1, apply fixes into v2, score v2 again; more rounds until the average rises by 0.1 or less. Rounds you score yourself are a self-review: the writer grading their own draft. So the last round is **independent**: a fresh subagent that gets only the merged text, the outline brief, the channel style files and `references/review.md`, never your earlier scores or fix lists (see `review.md`). Approve `review_decision` only after all agreed fixes are applied and the checker is re-run. When asking the user to lock, say which rounds were self-review and which was independent, with both averages.
 - `studio.py progress` lists a step under `xong` only when its file exists and its lock gate is approved; `co_file_nhung_chua_chot` means the file exists but the user has not locked it yet.
 
 ## After lock
-Append an entry to `notebook.md` (jokes invented, phrases used, user feedback, "avoid next time"), then hand over to skill `produce` (and `seo` for metadata).
+Append an entry to `notebook.md` (jokes invented, phrases used, user feedback, "avoid next time"), and update the channel handbooks in `style_refs` the way they ask (many channels keep their own post-lock checklist). If the video is a redo, replace the old notebook entry instead of adding a second one. Then hand over to skill `produce` (and `seo` for metadata).
+
+## When a web or data provider fails
+If a search/scrape provider runs out of credits or errors (e.g. Firecrawl), switch to the built-in web search/fetch and say so in the step's file; never skip the check or treat an unanswered lookup as verified.

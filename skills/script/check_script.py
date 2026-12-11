@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Generic script checker driven by a channel style.json.
 
-python3 check_script.py <draft.txt> --style style.json [--source transcript.txt] [--notebook notebook.md]
+python3 check_script.py <draft.txt> --style style.json [--source transcript.txt] [--notebook notebook.md] [--video ID]
+--video skips the notebook entries of that video (its own phrases); default: inferred from a .../<ID>/script/ path.
 Exit 1 when there are ERRORs. REVIEW lines need a human decision.
 """
 import argparse, json, pathlib, re, sys
 
 ap = argparse.ArgumentParser()
 ap.add_argument('draft'); ap.add_argument('--style', required=True)
-ap.add_argument('--source'); ap.add_argument('--notebook')
+ap.add_argument('--source'); ap.add_argument('--notebook'); ap.add_argument('--video')
 a = ap.parse_args()
 cfg = json.load(open(a.style, encoding='utf-8'))
 if cfg.get('style_check', True) is False:
@@ -59,6 +60,13 @@ if cfg.get('numbers') == 'spell' and re.search(r'\d', text):
 if a.notebook and pathlib.Path(a.notebook).exists():
     nb = pathlib.Path(a.notebook).read_text(encoding='utf-8')
     blocks = re.split(r'(?m)^(?=### )', nb)
+    parts = pathlib.Path(a.draft).resolve().parts
+    vid = a.video or (parts[-3] if len(parts) >= 3 and parts[-2] == 'script' else None)
+    def own(b):  # entry of the video being checked, or the template sample
+        head = b.splitlines()[0]
+        if 'Title (date)' in head or re.search(r'Avoid after 001$', head) and 'phrase one' in b: return True
+        return bool(vid) and re.match(r'### (Avoid after )?%s\b' % re.escape(vid), head) is not None
+    blocks = [b for b in blocks if not own(b)]
     vids = [b for b in blocks if re.match(r'### \S', b) and not b.startswith('### Avoid')]
     avoid = [b for b in blocks if b.startswith('### Avoid')]
     ls = [l for b in vids[-3:] for l in b.splitlines() if re.match(r'- (Used|Đã dùng)', l)]

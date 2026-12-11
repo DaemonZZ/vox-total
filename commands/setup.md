@@ -12,6 +12,7 @@ Hỏi lần lượt (AskUserQuestion, mỗi lượt vài câu), rồi ghi bằng
 4. Voice: nhà cung cấp (`ai33`, `elevenlabs`, `tu-gui`), khóa API, voice id, tốc độ. Khóa chỉ đưa vào `studio.py set-key`, không nhắc lại, không ghi vào file khác.
 5. Ảnh: nhà cung cấp (`gemini`, `openai`, `tu-gui`). Animation: nhà cung cấp hoặc `khong`.
 6. Nhạc nền: tự tạo (nhà cung cấp) hoặc không.
-7. **Mốc xác nhận `style_check_choice`:** hỏi bật hay tắt rà soát văn phong cho kênh (mặc định bật; tắt thì máy soát bỏ qua, người viết vẫn theo voice.md). Ghi bằng `studio.py style-check on|off`.
-8. Môi trường: `studio.py install-env` (venv, Playwright Chromium, kiểm ffmpeg).
+7. Văn phong kênh: hỏi kênh đã có sẵn tài liệu văn phong (sổ tay, quy tắc, bảng từ nhạy cảm, quy trình) ở đâu. Chạy `studio.py style-path`, ghi các đường dẫn đó vào `style.json` → `style_refs`; chưa có tài liệu nào thì cùng người dùng điền `voice.md`. Hỏi luôn lời kêu gọi: chỉ câu hỏi bình luận ở cuối, hay thêm một câu mời đăng ký nhẹ cuối phần mở (`cta.soft_subscribe_after_opening`: `off` / `flexible` / `required`).
+8. **Mốc xác nhận `style_check_choice`:** hỏi bật hay tắt rà soát văn phong cho kênh (mặc định bật; tắt thì máy soát bỏ qua, người viết vẫn theo voice.md). Ghi bằng `studio.py style-check on|off`.
+9. Môi trường: `studio.py install-env` (venv, Playwright Chromium, kiểm ffmpeg).
 Cuối cùng chạy `studio.py status` và báo mục còn thiếu.
