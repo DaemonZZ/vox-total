@@ -1,6 +1,6 @@
 # <id> Metadata: <video title>
 
-Date. Research evidence lives in `script/data/seo_*.md`.
+Date. Research evidence lives in `script/data/seo-keywords.md` (raw lists per source + table `| tag | source | signal |`).
 
 ## 1. Keywords
 - **Main:** …
@@ -30,4 +30,4 @@ Sources:
 - …
 
 ## 5. Tags
-(`tags.txt`: one per line; checked with `check_tags.py`)
+(`tags.txt`: one per line, main keyword first; every tag has a source row in `data/seo-keywords.md`; checked with `check_tags.py --evidence … --main …`)

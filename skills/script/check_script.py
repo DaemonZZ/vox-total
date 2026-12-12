@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generic script checker driven by a channel style.json.
 
-python3 check_script.py <draft.txt> --style style.json [--source transcript.txt] [--notebook notebook.md] [--video ID]
+python3 check_script.py <draft.txt> --style style.json [--source transcript.txt] [--notebook notebook.md] [--video ID] [--title file ...]
 --video skips the notebook entries of that video (its own phrases); default: inferred from a .../<ID>/script/ path.
 Exit 1 when there are ERRORs. REVIEW lines need a human decision.
 """
@@ -10,6 +10,7 @@ import argparse, json, pathlib, re, sys
 ap = argparse.ArgumentParser()
 ap.add_argument('draft'); ap.add_argument('--style', required=True)
 ap.add_argument('--source'); ap.add_argument('--notebook'); ap.add_argument('--video')
+ap.add_argument('--title', action='append', default=[], help='title/description/tags file: sensitive and banned words are checked too (repeatable)')
 a = ap.parse_args()
 cfg = json.load(open(a.style, encoding='utf-8'))
 if cfg.get('style_check', True) is False:
@@ -78,6 +79,14 @@ if a.notebook and pathlib.Path(a.notebook).exists():
                 part = part.strip(' ,.?!').lower()
                 if len(part) >= 5 and part not in seen and has(part):
                     seen.add(part); rev.append(f'phrase used recently: "{part}"')
+for tf in a.title:
+    tp = pathlib.Path(tf)
+    if not tp.exists(): rev.append(f'title file not found: {tf}'); continue
+    tl = tp.read_text(encoding='utf-8').lower()
+    for w, repl in cfg.get('sensitive', {}).items():
+        if re.search(rf'(?<!\w){re.escape(w)}(?!\w)', tl): err.append(f'{tp.name}: sensitive word "{w}" -> use: {repl}')
+    for w in cfg.get('banned_words', []):
+        if re.search(rf'(?<!\w){re.escape(w)}(?!\w)', tl): err.append(f'{tp.name}: banned word: "{w}"')
 print(f'{pathlib.Path(a.draft).name}: {len(text)} chars, {len(text.split())} words, {len(paras)} paragraphs, {len(sents)} sentences')
 for x in err: print('ERROR  ', x)
 for x in rev: print('REVIEW ', x)

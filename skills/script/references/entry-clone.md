@@ -1,0 +1,12 @@
+# Entry: clone nhanh (video gốc bắt buộc)
+
+Dùng khi video được tạo bằng `studio.py new-video <số> --clone "<video gốc>"` (VIDEO.json có `nhanh: true`, `clone_nguon`). Đây là lối vào nguồn rút gọn: **không có bước từ khóa (01) và cụm (02)**, vì ý gốc chính là video người dùng đưa. Không có video gốc thì không có clone nhanh: dừng và hỏi.
+
+1. **Lấy nguồn**: `studio.py source <số> --ocr --asr` (tải 720p không cần hỏi, tách âm thanh 16k, OCR chữ cứng, chép lời). Xem 2–3 khung hình: nếu phụ đề dính trong hình nằm sai dải mặc định (57%–77% chiều cao) thì chạy lại với `--crop W:H:X:Y`; nếu video không có chữ cứng thì bỏ `--ocr`. Ưu tiên OCR (chính xác tên riêng, số liệu) và dùng ASR để lấp chỗ thiếu; OCR có nhiễu (số trên bảng đồng hồ, chữ lặp), lọc tay khi gộp. Gộp thành `data/source_transcript.txt` (mỗi phút một dòng) và ghi vào `NOTES.md` nguồn nào dùng cho đoạn nào.
+2. **Ghi chú nguồn** `script/00_source_notes.md`: như `entry-source.md` bước 2 (nguồn, kênh, độ dài, bảng chương, **các luận điểm sai/phóng đại/cần kiểm**, phần bỏ, giọng giữ/không giữ).
+3. **Cổng chọn cụm**: người dùng đã chọn bằng cách đưa video gốc, nên chạy `studio.py gate approve <số> cluster_chosen --by user --note "clone nhanh: video gốc do người dùng cung cấp"`. Công cụ chỉ đòi `data/source_transcript.txt` và `00_source_notes.md`.
+4. **Chế độ clone**: mặc định `goc` (giữ ý, thứ tự, ví dụ; câu chữ viết mới). Chỉ hỏi lại khi người dùng muốn sửa đổi: `studio.py clone <số> sua` (rồi theo `entry-source.md` bước 3, mục `sua`).
+5. **Phân tích dẫn dắt** `script/03_style_analysis.md`: học lối kể của video gốc, ghi **ít nhất 3 điều** (hook mở đầu và vì sao giữ người xem, cách dẫn từ chuyện này sang chuyện kia, chỗ đảo chiều/điệp khúc, cách kết). Đoạn mở bài không được nhạt hơn bản gốc. Chỉ học cấu trúc, không chép câu.
+6. **Dàn ý** `04_outline.md` (có "Thay đổi so với bản gốc" nếu là `sua`) → người dùng duyệt `outline_approved`. **Bản địa hoá** từ bản nháp đầu: ví dụ, tiền tệ, địa danh, nhân vật quen với khán giả kênh; nhân vật bịa phải ghi là giả định. Theo đúng mạch truyện của video gốc.
+7. Viết từng phần, soát văn phong với `--source data/source_transcript.txt`, đánh giá ≥2 vòng, kiểm chứng, chốt: giống bước 5–8 của skill `script`. Tin tội phạm/nạn nhân thật: chỉ dùng nguồn công khai, dùng từ nhẹ theo bảng từ nhạy cảm của kênh.
+8. Ghi vào sổ tay sau khi chốt; mô tả video ghi nguồn gốc khi cấu trúc bám sát.

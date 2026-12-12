@@ -178,10 +178,32 @@
       "label": "Duyệt thumbnail cuối"
     },
     {
+      "id": "seo_research",
+      "skill": "seo",
+      "type": "agent",
+      "label": "Đã nghiên cứu từ khóa từ ít nhất 4 loại nguồn trên mạng; mỗi tag có dòng nguồn trong data/seo-keywords.md; check_tags.py --evidence không lỗi",
+      "escalate_if": "không đủ 4 loại nguồn (nguồn nào lỗi, hết hạn mức thì nói rõ) hoặc từ khóa chính không có tín hiệu nhu cầu thật",
+      "requires": [
+        "script/data/seo-keywords.md",
+        "script/tags.txt"
+      ],
+      "after": [
+        "script_locked"
+      ]
+    },
+    {
       "id": "seo_title",
       "skill": "seo",
       "type": "user",
-      "label": "Chọn tiêu đề (và chữ thumbnail nếu còn mở) và duyệt metadata"
+      "label": "Chọn tiêu đề (và chữ thumbnail nếu còn mở) và duyệt metadata",
+      "requires": [
+        "script/data/seo-keywords.md",
+        "script/tags.txt",
+        "script/10_metadata.md"
+      ],
+      "after": [
+        "seo_research"
+      ]
     },
     {
       "id": "chapters_filled",

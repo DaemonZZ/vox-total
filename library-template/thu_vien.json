@@ -6,7 +6,7 @@
   "cot_dong_bang": 5,
   "nhom": [
     {"ten": "VIDEO", "cot": ["Thứ tự", "Mã", "Tên video", "Thư mục", "Ưu tiên"]},
-    {"ten": "Ý TƯỞNG & NGUỒN", "cot": ["Chủ đề / ý tưởng", "Tài liệu nghiên cứu", "Nguồn tham khảo"]},
+    {"ten": "Ý TƯỞNG & NGUỒN", "cot": ["Loại", "Chủ đề / ý tưởng", "Tài liệu nghiên cứu", "Nguồn tham khảo"]},
     {"ten": "KỊCH BẢN & ÂM THANH", "cot": ["Kịch bản", "Voice over", "Metadata", "Thời lượng"]},
     {"ten": "ĐĂNG & THEO DÕI", "cot": ["Thumbnail", "Trạng thái", "Video output ({thu_muc_video})", "Ngày đăng", "Link video", "Ghi chú"]}
   ],
@@ -16,6 +16,7 @@
     "mau": {"Cao": {"nen": [0.98, 0.8, 0.8], "chu": [0.65, 0.1, 0.1]}, "Vừa": {"nen": [1, 0.95, 0.78], "chu": [0.55, 0.4, 0.0]}},
     "ghi_chu": "Lấy từ trường prio của kho chủ đề (cao | vua); để trống nếu chủ đề không đến từ kho."
   },
+  "loai": {"cot": "Loại", "muc": ["Gốc", "Clone"], "ghi_chu": "Gốc = làm từ ý tưởng; Clone = làm theo video gốc (khi đó Nguồn tham khảo là link video gốc). Tự ghi khi tạo video."},
   "trang_thai": {
     "cot": "Trạng thái",
     "muc": ["Chưa viết", "Đang viết kịch bản", "Đã tạo kịch bản", "Đã có voice", "Đang dựng", "Đã dựng", "Sẵn sàng đăng", "Đã đăng", "Tạm dừng"],

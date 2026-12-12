@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """vox-total: cấu hình kênh, khóa API, thư mục video. Chỉ dùng thư viện chuẩn."""
-import argparse, json, os, sys, shutil
+import argparse, json, os, sys, shutil, subprocess
 ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..'))
 H = os.path.expanduser(os.environ.get('VOX_TOTAL_HOME') or '~/.vox-total')
 CFG, SEC = os.path.join(H, 'config.json'), os.path.join(H, 'secrets.env')
 KEYS = {'work_dir','subtitle_locale','channel','host','language','voice_style','logo','logo_corner','logo_opacity','storage','storage_dir',
         'voice_provider','voice_id','voice_speed','image_provider','animation_provider','music_provider','style',
-        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build'}
+        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build','kieu_video'}
 DEFAULT = {'logo_corner':'top-right','logo_opacity':0.35,'storage':'local','voice_speed':1.0,'style':'lemo-hon-hop',
            'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5'}
 
@@ -132,12 +132,21 @@ def cmd_status(a):
     print(json.dumps({'config': c, 'kenh_khac': others, 'thieu': m, 'khoa_da_luu': keys,
                       'ffmpeg': bool(shutil.which('ffmpeg'))}, ensure_ascii=False, indent=2))
 
+KIEU = ('day-du', 'clone-nhanh')   # kiểu làm video mặc định của kênh
+
+def cmd_kieu(a):
+    c = load()
+    if a.value:
+        c['kieu_video'] = a.value; save(c)
+    print(c.get('kieu_video') or 'chưa chọn')
+
 def cmd_set(a):
     c = load()
     for kv in a.pairs:
         k, _, v = kv.partition('=')
         if k not in KEYS: sys.exit(f'khóa cấu hình lạ: {k}')
         if k == 'channel' and c.get('channel') and c['channel'] != v: sys.exit('đang ở kênh "%s": thêm kênh khác bằng studio.py add-channel "%s", không đổi tên bằng set' % (c['channel'], v))
+        if k == 'kieu_video' and v not in KIEU: sys.exit('kieu_video chỉ nhận: ' + ', '.join(KIEU))
         c[k] = float(v) if k in ('voice_speed','logo_opacity') else v
     for k, v in DEFAULT.items(): c.setdefault(k, v)
     save(c); print('đã lưu', ', '.join(p.split('=')[0] for p in a.pairs))
@@ -242,6 +251,10 @@ def _vdir(so):
     if not os.path.isdir(d): sys.exit('no video folder')
     return d
 
+def _is_quick(d):
+    try: return bool(json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8')).get('nhanh'))
+    except Exception: return False
+
 def _auto(d):
     try: return json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8')).get('auto')
     except Exception: return None
@@ -255,6 +268,8 @@ def _known(gid):
 def _prereq(d, g, gid, st):
     """Chặn duyệt cổng khi thiếu file bắt buộc hoặc cổng trước chưa duyệt."""
     n = gid.split(':', 1)[1] if ':' in gid else ''
+    if gid == 'cluster_chosen' and _is_quick(d):   # clone nhanh: không có bước từ khóa/cụm, ý gốc là video người dùng đưa
+        g = dict(g, requires=['data/source_transcript.txt', 'script/00_source_notes.md'])
     miss = [r.replace('{N}', n) for r in g.get('requires', []) if not os.path.exists(os.path.join(d, r.replace('{N}', n)))]
     if miss: sys.exit('chưa thể duyệt %s, thiếu file: %s' % (gid, ', '.join(miss)))
     need = [x for x in g.get('after', []) if x not in st]
@@ -366,13 +381,26 @@ def _slug(s):
     s = unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode()
     return re.sub(r'[^A-Za-z0-9]+', '-', s).strip('-') or 'channel'
 
+CLONE_MARK = ' - Clone'
+
+def _video_meta(c, so):
+    try: return json.load(open(os.path.join(work_root(c), c.get('channel', ''), so, 'VIDEO.json'), encoding='utf-8'))
+    except Exception: return {}
+
+def _folder_name(c, so):
+    """Tên thư mục giao hàng: <số>, hoặc <số> - Clone nếu là video clone nhanh (đã có thư mục nào thì dùng đúng thư mục đó)."""
+    if c.get('video_dir'): base = os.path.expanduser(c['video_dir'])
+    else: base = os.path.join(os.path.expanduser(c['storage_dir']), c['channel'])
+    names = [so + CLONE_MARK, so + CLONE_MARK + '-đã đăng', so, so + '-đã đăng']
+    for n in names:   # thư mục "-đã đăng" là thư mục đã đổi tên sau khi đăng
+        if os.path.isdir(os.path.join(base, n)): return base, n
+    return base, (so + CLONE_MARK if _video_meta(c, so).get('clone_nguon') and c.get('kieu_video') != 'clone-nhanh' else so)   # kênh chuyên clone: không cần đánh dấu
+
 def _dest(c, so):
-    """Thư mục giao hàng của một video. Đã chạy init-tree: <N>.1 - Video <kênh>/<số>; chưa thì kiểu cũ storage_dir/<kênh>/<số>."""
-    if c.get('video_dir'):
-        base = os.path.expanduser(c['video_dir']); d = os.path.join(base, so)
-        posted = os.path.join(base, so + '-đã đăng')   # thư mục đã đổi tên sau khi đăng
-        return posted if not os.path.isdir(d) and os.path.isdir(posted) else d
-    return os.path.join(os.path.expanduser(c['storage_dir']), c['channel'], so)
+    """Thư mục giao hàng của một video. Đã chạy init-tree: <N>.1 - Video <kênh>/<số>; chưa thì kiểu cũ storage_dir/<kênh>/<số>.
+    Video clone nhanh: <số> - Clone."""
+    base, n = _folder_name(c, so)
+    return os.path.join(base, n)
 
 DOCS = 'Tài liệu'
 
@@ -475,8 +503,8 @@ def _norm_status(x):
     x = ALIAS.get(x, x)
     if x not in STATUSES: sys.exit('trạng thái phải là một trong: %s' % STATUSES)
     return x
-LIB_COLS = ['Số', 'Tiêu đề', 'Trạng thái', 'Ưu tiên', 'Từ khóa chính', 'Độ dài (phút)', 'Phong cách', 'Cập nhật', 'Link YouTube', 'Ghi chú']
-LIB_SAMPLE = ['000', '(mẫu) Tiêu đề video', 'Chưa viết', '', 'từ khóa chính', '15', 'lemo-hon-hop', '', '', 'Dòng mẫu, xóa hoặc ghi đè khi có video thật']
+LIB_COLS = ['Số', 'Tiêu đề', 'Trạng thái', 'Ưu tiên', 'Loại', 'Từ khóa chính', 'Độ dài (phút)', 'Phong cách', 'Cập nhật', 'Link YouTube', 'Ghi chú']
+LIB_SAMPLE = ['000', '(mẫu) Tiêu đề video', 'Chưa viết', '', 'Gốc', 'từ khóa chính', '15', 'lemo-hon-hop', '', '', 'Dòng mẫu, xóa hoặc ghi đè khi có video thật']
 
 def _lib_path(c):
     if c.get('library_path'): return os.path.expanduser(c['library_path'])
@@ -506,7 +534,8 @@ def _lib_init(c):
 def _sheet_update(c, a):
     pr = _norm_priority(getattr(a, 'priority', None))
     cols = {'Tên video': a.title, 'Trạng thái': a.status, 'Link video': a.url,
-            'Ghi chú': a.note, 'Chủ đề / ý tưởng': a.keyword, 'Ưu tiên': pr}
+            'Ghi chú': a.note, 'Chủ đề / ý tưởng': a.keyword, 'Ưu tiên': pr,
+            'Loại': getattr(a, 'loai', None), 'Nguồn tham khảo': getattr(a, 'nguon', None)}
     if a.minutes: cols['Thời lượng'] = '%s phút' % a.minutes
     if a.status == 'Đã đăng': cols['Ngày đăng'] = datetime.datetime.now().strftime('%d/%m/%Y')
     cols = {k: v for k, v in cols.items() if v}
@@ -522,7 +551,10 @@ def _lib_hook(so, status, create=False):
     """Cổng vừa duyệt kéo trạng thái thư viện lên (không bao giờ lùi). Sheet: in dòng cần ghi để Claude ghi; CSV: tự ghi."""
     c = load()
     rank = lambda x: STATUSES.index(x) if x in STATUSES[:-1] else -1
-    ns = argparse.Namespace(action='set', so=so, status=status, title=None, url=None, by='agent', keyword=None, minutes=None, style=None, note=None)
+    gn = _video_meta(c, so).get('clone_nguon')
+    first = status == 'Chưa viết'   # lần đầu có dòng: đánh dấu Loại (Gốc/Clone), video clone ghi luôn link video gốc
+    ns = argparse.Namespace(action='set', so=so, status=status, title=None, url=None, by='agent', keyword=None, minutes=None, style=None, note=None,
+                            loai=(('Clone' if gn else 'Gốc') if first else None), nguon=(gn if gn and first else None))
     if c.get('library_sheet'):
         u = _sheet_update(c, ns); u['chi_nang_cap'] = 'đọc ô Trạng thái hiện tại; chỉ ghi nếu trạng thái mới đứng SAU trong thu_tu (không lùi, không đè "Tạm dừng" khi người dùng chưa bảo)'
         extra = {'Đang viết kịch bản': ['Chủ đề / ý tưởng (cụm đã chọn)', 'Ưu tiên (Cao | Vừa, lấy từ kho chủ đề; bỏ qua nếu chủ đề không đến từ kho)'],
@@ -533,6 +565,7 @@ def _lib_hook(so, status, create=False):
         print('THƯ VIỆN: ' + json.dumps(u, ensure_ascii=False)); return
     f = _lib_path(c)
     if not (os.path.exists(f) or create): return
+    if gn and first: ns.note = 'Clone từ ' + gn   # CSV không có cột nguồn riêng
     cur = next((r.get('Trạng thái', '') for r in _lib_read(f) if r['Số'] == so), '')
     if rank(status) > rank(cur) and cur != 'Tạm dừng':
         import io, contextlib
@@ -559,7 +592,7 @@ def cmd_library(a):
         r = next((r for r in rows if r['Số'] == a.so), None)
         if r is None: r = {'Số': a.so, 'Phong cách': c.get('style', '')}; rows.append(r)
         for col, v in (('Trạng thái', a.status), ('Tiêu đề', a.title), ('Link YouTube', a.url), ('Từ khóa chính', a.keyword),
-                       ('Độ dài (phút)', a.minutes), ('Phong cách', a.style), ('Ghi chú', a.note), ('Ưu tiên', _norm_priority(getattr(a, 'priority', None)))):
+                       ('Độ dài (phút)', a.minutes), ('Phong cách', a.style), ('Ghi chú', a.note), ('Ưu tiên', _norm_priority(getattr(a, 'priority', None))), ('Loại', getattr(a, 'loai', None))):
             if v: r[col] = v
         r['Cập nhật'] = datetime.datetime.now().strftime('%Y-%m-%d')
         rows.sort(key=lambda r: r['Số']); _lib_write(f, rows)
@@ -745,12 +778,65 @@ def cmd_clone(a):
         v['clone'] = a.mode; json.dump(v, open(f, 'w', encoding='utf-8'), indent=2)
     print(v.get('clone') or 'chưa chọn')
 
+def _run(cmd, **k):
+    r = subprocess.run(cmd, capture_output=True, text=True, **k)
+    if r.returncode: sys.exit('lỗi %s:\n%s' % (cmd[0], (r.stderr or r.stdout)[-1500:]))
+    return r
+
+def cmd_source(a):
+    """Clone nhanh: lấy video gốc về máy (720p), tách âm thanh, tùy chọn OCR chữ cứng và chép lời."""
+    c = load(); d = _vdir(a.so); v = json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8'))
+    src = v.get('clone_nguon')
+    if not src: sys.exit('video %s không phải clone nhanh (tạo bằng: studio.py new-video %s --clone <video gốc> --auto on|off)' % (a.so, a.so))
+    n = os.path.join(d, 'nguon'); os.makedirs(n, exist_ok=True); mp4 = os.path.join(n, 'goc.mp4'); out = {}
+    if not os.path.exists(mp4):
+        if re.match(r'https?://', src):
+            if not shutil.which('yt-dlp'): sys.exit('thiếu yt-dlp (brew install yt-dlp)')
+            _run(['yt-dlp', '-f', 'bv*[height<=720]+ba/b[height<=720]/b', '--merge-output-format', 'mp4', '--write-info-json',
+                  '-o', os.path.join(n, 'goc.%(ext)s'), src])
+        else: shutil.copy2(src, mp4)
+    if not os.path.exists(mp4): sys.exit('không tải được video gốc')
+    pr = json.loads(_run(['ffprobe', '-v', 'error', '-show_entries', 'stream=width,height,duration', '-of', 'json', mp4]).stdout)['streams']
+    vs = next(x for x in pr if x.get('height')); out.update(video=mp4, rong=vs['width'], cao=vs['height'], giay=round(float(vs.get('duration') or 0), 1))
+    wav = os.path.join(n, 'goc16k.wav')
+    if not os.path.exists(wav): _run(['ffmpeg', '-y', '-i', mp4, '-vn', '-ac', '1', '-ar', '16000', wav])
+    out['audio'] = wav
+    if a.asr:
+        t = os.path.join(n, 'asr.txt')
+        _run([os.path.expanduser('~/.vox-total/venv/bin/python'), os.path.join(ROOT, 'tools', 'asr_nguon.py'), wav, t]); out['asr'] = t
+    if a.ocr:
+        if sys.platform != 'darwin' or not shutil.which('swiftc'): sys.exit('OCR chữ cứng cần macOS có swiftc')
+        tool = os.path.join(H, 'bin', 'ocr')
+        if not os.path.exists(tool):
+            os.makedirs(os.path.dirname(tool), exist_ok=True); _run(['swiftc', '-O', os.path.join(ROOT, 'tools', 'ocr.swift'), '-o', tool])
+        fr = os.path.join(n, 'ocr_frames'); shutil.rmtree(fr, ignore_errors=True); os.makedirs(fr)
+        crop = a.crop or 'iw:ih*0.2:0:ih*0.57'   # dải phụ đề thường nằm ở khoảng 57%–77% chiều cao; chỉnh bằng --crop
+        _run(['ffmpeg', '-y', '-i', mp4, '-vf', 'fps=5,crop=%s,scale=1080:-1' % crop, os.path.join(fr, 'f%05d.png')])
+        raw = _run([tool, fr]).stdout; open(os.path.join(n, 'ocr_raw.tsv'), 'w', encoding='utf-8').write(raw)
+        last, lines = '', []
+        for ln in raw.splitlines():
+            f, _, t = ln.partition('\t'); t = t.strip()
+            if t and t != last: lines.append('%02d:%02d\t%s' % (int(re.sub(r'\D', '', f)) / 5 // 60, int(re.sub(r'\D', '', f)) / 5 % 60, t))
+            last = t or last
+        fo = os.path.join(n, 'ocr_dedupe.txt'); open(fo, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+        shutil.rmtree(fr, ignore_errors=True); out['ocr'] = fo; out['ocr_dong'] = len(lines)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
 def cmd_profile(a): print(json.dumps(load(), ensure_ascii=False, indent=2))
 
 def cmd_new_video(a):
     c = load(); m = missing(c)
     if m: sys.exit('chưa setup, thiếu: ' + ', '.join(m))
     import datetime
+    if a.clone is None and c.get('kieu_video') == 'clone-nhanh' and not a.day_du and not a.short:
+        sys.exit('kênh này mặc định CLONE NHANH: cần video gốc, chạy lại với --clone "<link hoặc file video gốc>" (hoặc thêm --day-du nếu video này làm đầy đủ từ ý tưởng).')
+    if a.clone is not None:
+        a.clone = a.clone.strip()
+        if not a.clone: sys.exit('clone nhanh bắt buộc có video gốc: đưa link (http…) hoặc đường dẫn file video')
+        if not re.match(r'https?://', a.clone):
+            a.clone = os.path.abspath(os.path.expanduser(a.clone))
+            if not os.path.isfile(a.clone): sys.exit('không thấy file video gốc: ' + a.clone)
+        if a.short: sys.exit('clone nhanh chưa hỗ trợ Short')
     d = os.path.join(work_root(c), c['channel'], ('short-' if a.short else '') + a.so)
     old = [f for f in ('VIDEO.json', 'gates.json') if os.path.exists(os.path.join(d, f))]
     if old and not a.redo:
@@ -766,16 +852,19 @@ def cmd_new_video(a):
                   '(Doc duyệt, bản chốt, kiểm chứng) và mục sổ tay của lần làm trước.' % (dest, ', '.join(sorted(os.listdir(dest)))), file=sys.stderr)
         else:
             print('Nhắc: hỏi người dùng về tài liệu cũ của lần làm trước (Doc duyệt, bản chốt, kiểm chứng, mục sổ tay).', file=sys.stderr)
-    for sub in ('script','data','assets','out','thumb'): os.makedirs(os.path.join(d, sub), exist_ok=True)
+    for sub in ('script','data','assets','out','thumb') + (('nguon',) if a.clone else ()): os.makedirs(os.path.join(d, sub), exist_ok=True)
     eng = os.path.join(ROOT, 'template')
     for sub in ('render', 'srt', 'scripts', 'audio', 'rig'):
         if os.path.isdir(os.path.join(eng, sub)): shutil.copytree(os.path.join(eng, sub), os.path.join(d, sub), dirs_exist_ok=True)
     shutil.copy(os.path.join(eng, 'requirements.txt'), d)
     if not a.auto: sys.exit('ask the user: turn AUTO mode on for this video? (on = agent decides agent-type gates itself; off = asks at every gate). Then rerun with --auto on|off')
-    json.dump({'so':a.so,'short':a.short,'kenh':c['channel'],'auto':a.auto == 'on'}, open(os.path.join(d,'VIDEO.json'),'w'), indent=2)
+    vj = {'so':a.so,'short':a.short,'kenh':c['channel'],'auto':a.auto == 'on'}
+    if a.clone: vj.update({'clone': 'goc', 'nhanh': True, 'clone_nguon': a.clone})
+    json.dump(vj, open(os.path.join(d,'VIDEO.json'),'w', encoding='utf-8'), indent=2, ensure_ascii=False)
     json.dump({'auto_mode_choice': {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': 'user', 'note': 'auto ' + a.auto}},
               open(os.path.join(d, 'gates.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print(d)
+    if a.clone: print('thư mục giao hàng sẽ là: ' + _dest(c, a.so) + '  |  video gốc: ' + a.clone, file=sys.stderr)
     _lib_hook(a.so, 'Chưa viết', create=False)
 
 def _repeat_ids(d, g, st):
@@ -836,6 +925,8 @@ def main():
     s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--priority'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
     sp.add_parser('library-template').set_defaults(f=cmd_library_template)
     s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show', 'choose', 'add', 'remove']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.add_argument('--name'); s.add_argument('--fits'); s.add_argument('--from', dest='src'); s.set_defaults(f=cmd_style)
+    s = sp.add_parser('kieu'); s.add_argument('value', nargs='?', choices=KIEU); s.set_defaults(f=cmd_kieu)
+    s = sp.add_parser('source'); s.add_argument('so'); s.add_argument('--asr', action='store_true'); s.add_argument('--ocr', action='store_true'); s.add_argument('--crop', help='vùng phụ đề cho OCR, dạng ffmpeg crop=W:H:X:Y (mặc định dải 57%%-77%% chiều cao)'); s.set_defaults(f=cmd_source)
     s = sp.add_parser('clone'); s.add_argument('so'); s.add_argument('mode', nargs='?', choices=['goc', 'sua']); s.set_defaults(f=cmd_clone)
     sp.add_parser('channels').set_defaults(f=cmd_channels)
     s = sp.add_parser('use'); s.add_argument('name'); s.add_argument('--global', dest='glob', action='store_true'); s.set_defaults(f=cmd_use)
@@ -850,7 +941,7 @@ def main():
     sp.add_parser('style-path').set_defaults(f=cmd_style_path)
     s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.add_argument('--external', action='store_true'); s.set_defaults(f=cmd_gate)
     s = sp.add_parser('style-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_style_check)
-    s = sp.add_parser('new-video'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
+    s = sp.add_parser('new-video'); s.add_argument('--day-du', action='store_true', help='kênh mặc định clone nhanh nhưng video này làm đầy đủ'); s.add_argument('--clone', metavar='VIDEO_GOC', help='clone nhanh: link hoặc file video gốc (bắt buộc khi clone)'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)
     a = p.parse_args()
     if a.cmd not in ('use', 'add-channel', 'channels'):

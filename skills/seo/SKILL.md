@@ -20,6 +20,7 @@ Channel: every `studio.py` command re-reads the session's channel and prints `[k
 ## Gates (saved per video; types and auto-mode rules as in skill `script`)
 | Gate | Type | Meaning |
 |---|---|---|
+| `seo_research` | **agent** | Keyword research done from at least 4 kinds of web source, raw evidence saved in `script/data/seo-keywords.md`, every tag has a source row, `check_tags.py --evidence … --main …` passes. Escalate if fewer than 4 source kinds could be used or the main keyword shows no real demand. |
 | `seo_title` | **user** | The user picks the title (and thumbnail text if still open) and approves the metadata. |
 | `chapters_filled` | **agent** | Chapter times come from the **final** SRT, each checked by reading the cues around it. Escalate if any chapter is more than 10 s off the real content. |
 Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice / evidence>"`.
@@ -28,12 +29,12 @@ Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice 
 **Model for this stage:** `studio.py model build` prints it (default Sonnet `claude-sonnet-5-5`, set per channel with `studio.py set model_build=…`). If the session runs another model, switch with `set_session_model` (session id `self`; the app asks the user to approve). If refused or it cannot switch, tell the user to type `/model <id>` and continue after that.
 
 ## Steps
-1. **Research the main keyword** (`references/research.md`): autocomplete for 3–5 seed terms, the top 10 results, tags of top videos. Save raw evidence next to the metadata (`script/data/seo_suggest.md`, `seo_top.md`, `seo_tags.md`). Choose the main keyword by what people really type and what top videos leave unanswered; write down the gap.
+1. **Research (mandatory, standard SEO)** (`references/research.md`): YouTube and Google autocomplete, "People also ask", top 10 results, tags of top videos, trend/demand data, from at least 4 kinds of source. Save the raw outputs and the table `| tag | source | signal |` in `script/data/seo-keywords.md`. Choose the main keyword by real demand the video fully serves; write down the gap. Never write tags or keywords from memory.
 2. **Draft** the metadata from the template: main + secondary keywords, 3 title options, description, 12–25 tags. Title rules: pain + curiosity + specifics, main keyword first, ≤ 70 chars, truthful (see the thumbnail skill's `titles.md`, the same rules). Description: keyword and promise within the first 160 characters, bullet list of what the video covers, chapters, a note on what the video is not, fictional characters, legal status and data dates, and sources.
-3. **Tags**: `scripts/check_tags.py script/tags.txt` → 0 errors, aim to use 350–500 characters; every tag should be something a viewer would search or a real topic/name in the video. No competitor channel names, no misleading tags.
+3. **Tags**: main keyword first, 12–25 tags, 350–500 characters; each tag comes from the research and has a source row. `scripts/check_tags.py script/tags.txt --evidence script/data/seo-keywords.md --main "<main keyword>"` → 0 errors, then agent `seo_research`. No competitor channel names, no misleading tags.
 4. **Chapters** (only once the final SRT exists): list the chapter openers from the storyboard/script parts, then `python3 scripts/chapters.py data/fixed.srt "<opening words>" …` to get times; read the cues near each time; write them into the description and the chapters section.
 5. **Check**: `python3 scripts/check_metadata.py script/10_metadata.md --keyword "<main keyword>"` → 0 errors.
-6. Show the three titles with reasons and a recommendation → **user** `seo_title`. After the final SRT: agent `chapters_filled`.
+6. Run `check_script.py <08_final.txt> --style <style.json> --title script/10_metadata.md --title script/tags.txt` (sensitive and banned words in the metadata). Show the three titles with reasons and a recommendation → **user** `seo_title`. After the final SRT: agent `chapters_filled`.
 7. Hand over to `publish` (the metadata becomes a doc in the delivery folder). If the thumbnail text changed, record the one actually used in section 2.
 
 ## Rules
