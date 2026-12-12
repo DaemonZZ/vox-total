@@ -8,11 +8,27 @@ Trả lời bằng ngôn ngữ của người dùng. Chạy `python3 ~/.vox-tota
 Hỏi lần lượt (AskUserQuestion, mỗi lượt vài câu), rồi ghi bằng `studio.py set ...`:
 1. Tên kênh, tên host/nhân vật dẫn, ngôn ngữ, xưng hô và giọng kể.
 2. Logo: đường dẫn ảnh, góc đặt, độ mờ (mặc định góc trên phải, 0.35).
-3. Nơi lưu thành phẩm: `storage_dir` (thư mục Google Drive đồng bộ trên máy hoặc một thư mục local bất kỳ) và `work_dir` (thư mục làm việc local, mặc định `~/vox-total-work`; video đang làm nằm ở đây, nặng, được dọn sau khi xuất). Ngôn ngữ/quốc gia phụ đề: `subtitle_locale` (vd `vi_VN`).
+3. **Nơi lưu và cây thư mục kênh** (làm một lần, rồi mọi video theo cây này):
+   a. Hỏi: lưu **trên Google Drive** (thư mục Drive đồng bộ trên máy) hay **local** (một thư mục bất kỳ).
+   b. Drive: chạy `studio.py find-drive`; rỗng thì hướng dẫn cài Google Drive cho máy tính và đăng nhập, chờ người dùng báo xong; có nhiều tài khoản thì hỏi dùng cái nào (không gửi đường dẫn ra dịch vụ ngoài). Hỏi thư mục Workspace (gợi ý từ `workspace_goi_y`, hoặc tạo mới `WorkSpace` trong My Drive). Local: hỏi thư mục gốc.
+   c. Cho người dùng xem cây sẽ tạo rồi xác nhận, với kênh số N:
+      ```
+      <thư mục gốc>/N - <Kênh>/
+        N.1 - Kịch bản
+        N.2 - Video <Kênh>          ← mỗi video một thư mục <số>/ (video, phụ đề, thumbnail, Ảnh, music, Tài liệu)
+        N.3 - Short <Kênh>
+        CLAUDE-kenh.md              ← quy tắc riêng của kênh
+        Thư viện <Kênh>.csv         ← bảng thư viện video, có sẵn dòng mẫu
+      ```
+      Thư mục riêng của kênh (vd Test Clone, Video dự phòng) do người dùng tự thêm.
+   d. Tạo: `studio.py init-tree --root "<thư mục gốc>" --storage drive|local [--number N] [--create] [--library "<đường dẫn khác>"]`. Lệnh dùng lại thư mục kênh nếu đã có, ghi `channel_dir`, `video_dir`, `script_dir`, `short_dir`, tạo thư viện mẫu. Người dùng muốn đặt bảng thư viện ở chỗ khác thì dùng `--library`.
+   e. Thư mục làm việc local (`work_dir`, mặc định `~/vox-total-work`; nặng, tự dọn sau khi giao: bảng asset tạm cũng nằm đây) và `subtitle_locale` (vd `vi_VN`).
+   f. **Thư viện video:** hỏi kênh đã có Google Sheet thư viện chưa. Có: lấy link hoặc ID, `studio.py set library_sheet=<ID>` (chạy TRƯỚC `init-tree` để lệnh không tạo CSV); các cập nhật sau đó do Claude ghi vào Sheet bằng công cụ Sheets. Chưa có: `init-tree` tạo CSV mẫu; nếu muốn dùng Google Sheets, mở CSV từ Drive.
 4. Voice: nhà cung cấp (`ai33`, `elevenlabs`, `tu-gui`), khóa API, voice id, tốc độ. Khóa chỉ đưa vào `studio.py set-key`, không nhắc lại, không ghi vào file khác.
 5. Ảnh: nhà cung cấp (`gemini`, `openai`, `tu-gui`). Animation: nhà cung cấp hoặc `khong`.
 6. Nhạc nền: tự tạo (nhà cung cấp) hoặc không.
 7. Văn phong kênh: hỏi kênh đã có sẵn tài liệu văn phong (sổ tay, quy tắc, bảng từ nhạy cảm, quy trình) ở đâu. Chạy `studio.py style-path`, ghi các đường dẫn đó vào `style.json` → `style_refs`; chưa có tài liệu nào thì cùng người dùng điền `voice.md`. Hỏi luôn lời kêu gọi: chỉ câu hỏi bình luận ở cuối, hay thêm một câu mời đăng ký nhẹ cuối phần mở (`cta.soft_subscribe_after_opening`: `off` / `flexible` / `required`).
 8. **Mốc xác nhận `style_check_choice`:** hỏi bật hay tắt rà soát văn phong cho kênh (mặc định bật; tắt thì máy soát bỏ qua, người viết vẫn theo voice.md). Ghi bằng `studio.py style-check on|off`.
-9. Môi trường: `studio.py install-env` (venv, Playwright Chromium, kiểm ffmpeg).
+9. Model theo giai đoạn: mặc định kịch bản dùng Opus, các bước còn lại dùng Sonnet (`studio.py model script|build`); đổi bằng `studio.py set model_script=<id> model_build=<id>` nếu người dùng muốn.
+10. Môi trường: `studio.py install-env` (venv, Playwright Chromium, kiểm ffmpeg).
 Cuối cùng chạy `studio.py status` và báo mục còn thiếu.

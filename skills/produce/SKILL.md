@@ -10,10 +10,11 @@ Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` 
 Reply in the user's language. Work inside the video folder (`studio.py progress <id>` prints it); the engine was copied there by `new-video` (`render/ srt/ scripts/ audio/ rig/`). Python for the engine: `~/.vox-total/venv/bin/python` (`studio.py install-env` creates it; no system python for render).
 
 ## Before starting
+0. **Model for this stage:** `studio.py model build` prints it (default Sonnet `claude-sonnet-5-5`, set per channel with `studio.py set model_build=…`). If the session runs another model, switch with `set_session_model` (session id `self`; the app asks the user to approve). If refused or it cannot switch, tell the user to type `/model <id>` and continue after that.
 1. `studio.py gate check <id> script_locked` must pass (exit 0), else go back to skill `script`.
-2. `studio.py status` + `studio.py profile`: voice provider, image provider, animation provider, logo, style (default `lemo-hon-hop`), music provider. Read `styles/<style>/STYLE.md` **fully** before step 3; it replaces steps 3, 5, 8 below.
+2. `studio.py status` + `studio.py profile`: voice provider, image provider, animation provider, logo; style from `studio.py style show --video <id>` (per video, else channel default; list/choose with `/vox-total:phong-cach`; default `lemo-hon-hop`), music provider. Read `styles/<style>/STYLE.md` **fully** before step 3; it replaces steps 3, 5, 8 below.
 3. Read `references/rules.md` (hard rules) and the channel's `style/voice.md` for anything visual (host, mascot, colors).
-4. Gates are saved per video (see the "Confirmation gates" section of skill `script`: types, `--by`, `--note`, `escalate_if`). Produce gates: **user**: `storyboard_approved` (approval + permission to build), `preview_approved`. **agent**: `voice_ready`, `assets_collected`, `music_ready`, `scenes_rendered`, `audio_mixed`, `final_rendered`. Check with `studio.py gate check <id> <gate>`; record with `gate approve <id> <gate> --by user|agent --note …`.
+4. Gates are saved per video (see the "Confirmation gates" section of skill `script`: types, `--by`, `--note`, `escalate_if`). Produce gates: **user**: `storyboard_approved` (approval of the table), `build_go` (the user's own "dựng đi"), `preview_approved`. **agent**: `voice_ready`, `assets_collected`, `music_ready`, `scenes_rendered`, `audio_mixed`, `final_rendered`. Check with `studio.py gate check <id> <gate>`; record with `gate approve <id> <gate> --by user|agent --note …`.
 5. Auto mode: `studio.py auto <id>`. Gates and who decides: see `gates.json` and the rules in skill `script` (agent gates in auto mode are decided silently, with a `--note`; escalate when an `escalate_if` condition holds).
 
 ## Steps
@@ -21,7 +22,7 @@ Reply in the user's language. Work inside the video folder (`studio.py progress 
 |---|---|---|---|
 | 1 | **Voice**: `studio.py voice <id> [--speed x]` (provider from the profile: ai33 creates it; `tu-gui` asks the user for MP3 + SRT). Report characters and credit before and after. | `data/voice.mp3`, `orig.srt`, `asr.json` | agent `voice_ready` (after step 2) |
 | 2 | **Fix SRT + word timings**: `srt/fix_by_script.py` (text matches the script 100%, timestamps untouched), `srt/words_from_asr.py`, `render/tools.py words` | `data/fixed.srt`, `words.json` | (part of `voice_ready`) |
-| 3 | **Storyboard / scene table**: every scene (5–20 s) with time, sentence, visual, asset ids. Style decides the format. Verify every figure shown on screen against `script/09_factcheck.md`. | `data/storyboard.json` (+ doc for the user) | **user** `storyboard_approved` (also the go-ahead to build) |
+| 3 | **Storyboard / scene table**: every scene (5–20 s) with time, sentence, visual, asset ids. Style decides the format. Verify every figure shown on screen against `script/09_factcheck.md`. | `data/storyboard.json` (+ doc for the user), asset table `data/assets.csv` (local, temporary) | **user** `storyboard_approved`, then **user** `build_go` (see below) |
 | 4 | **Assets**: find photos/clips (`references/assets.md`), generate drawings through the image provider, log sources. Look at the contact sheet yourself. | `render/img/*`, `data/credits.csv` | agent `assets_collected` |
 | 5 | **Music** (if enabled in the profile): music provider, 3 tracks; report credit | `music/T1-3.mp3` | agent `music_ready` |
 | 6 | **Scenes** in batches of ~5 min (`references/engine.md`): write scenes → `collect` (not-found list must be empty) → `shoot` (look at the sheets) → `blank` → `chunks` → `render` | `out/chunks/*.mp4` | agent `scenes_rendered` (after step 7) |
@@ -35,6 +36,7 @@ After `preview_approved`: delete preview/test renders, then hand over to `thumbn
 
 ## Rules that never bend
 - Show every deliverable inside the reply (send the preview file); never ask the user to browse folders.
-- Do not start a full render before `storyboard_approved` and an explicit "build it" in the same message or earlier.
+- **Two separate confirmations before a full render.** First the user approves the storyboard (`storyboard_approved`). Then say the plan in one line and ask them to type "dựng đi"; only that phrase (or a clear equivalent such as "build it") records `build_go --by user`. "Ok" on the table, a silent auto mode, or an earlier message never counts. `scenes_rendered` refuses without `build_go`.
+- The asset table is `data/assets.csv` in the working folder (id, source, license, used in scene). It is temporary: it is not packed and goes to the Trash with the working folder. Rights information goes to `data/credits.csv`, which is kept and delivered.
 - Do not invent footage of real victims or reconstruct real crimes; follow `references/rules.md`.
 - Log progress and decisions into `<video>/NOTES.md` with the date after each step.

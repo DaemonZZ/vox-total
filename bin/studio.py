@@ -2,12 +2,13 @@
 """vox-total: cấu hình kênh, khóa API, thư mục video. Chỉ dùng thư viện chuẩn."""
 import argparse, json, os, sys, shutil
 ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..'))
-H = os.path.expanduser('~/.vox-total')
+H = os.path.expanduser(os.environ.get('VOX_TOTAL_HOME') or '~/.vox-total')
 CFG, SEC = os.path.join(H, 'config.json'), os.path.join(H, 'secrets.env')
 KEYS = {'work_dir','subtitle_locale','channel','host','language','voice_style','logo','logo_corner','logo_opacity','storage','storage_dir',
-        'voice_provider','voice_id','voice_speed','image_provider','animation_provider','music_provider','style'}
+        'voice_provider','voice_id','voice_speed','image_provider','animation_provider','music_provider','style',
+        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build'}
 DEFAULT = {'logo_corner':'top-right','logo_opacity':0.35,'storage':'local','voice_speed':1.0,'style':'lemo-hon-hop',
-           'animation_provider':'khong'}
+           'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5'}
 
 def load():
     try: return json.load(open(CFG, encoding='utf-8'))
@@ -131,7 +132,11 @@ def cmd_gate(a):
         if a.by == 'agent' and (g['type'] == 'user' or strict):
             sys.exit('this gate needs the user (type=%s, auto mode %s): ask them, then approve --by user' % (g['type'], 'off' if strict else 'on'))
         if a.by == 'agent' and not a.note: sys.exit('agent decisions need --note with the reason')
-        _prereq(d, g, a.gate, st)
+        if a.external:
+            if a.gate != 'script_locked': sys.exit('--external chỉ dùng cho script_locked (kịch bản có sẵn, không đi qua quy trình kịch bản)')
+            if a.by != 'user': sys.exit('--external cần người dùng xác nhận: --by user')
+            if not os.path.exists(os.path.join(d, 'script', '08_final.txt')): sys.exit('thiếu script/08_final.txt')
+        else: _prereq(d, g, a.gate, st)
         st[a.gate] = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': a.by, 'note': a.note or ''}
     elif a.action == 'reset':
         st.pop(a.gate, None)
@@ -209,7 +214,18 @@ def _slug(s):
     return re.sub(r'[^A-Za-z0-9]+', '-', s).strip('-') or 'channel'
 
 def _dest(c, so):
+    """Thư mục giao hàng của một video. Đã chạy init-tree: <N>.1 - Video <kênh>/<số>; chưa thì kiểu cũ storage_dir/<kênh>/<số>."""
+    if c.get('video_dir'):
+        base = os.path.expanduser(c['video_dir']); d = os.path.join(base, so)
+        posted = os.path.join(base, so + '-đã đăng')   # thư mục đã đổi tên sau khi đăng
+        return posted if not os.path.isdir(d) and os.path.isdir(posted) else d
     return os.path.join(os.path.expanduser(c['storage_dir']), c['channel'], so)
+
+DOCS = 'Tài liệu'
+
+def _pack_path(c, so):
+    if c.get('video_dir'): return os.path.join(_dest(c, so), DOCS, '%s_nguon-dung.tar.gz' % so)
+    return os.path.join(_dest(c, so), 'source', '%s_source.tar.gz' % so)
 
 def _deliverables(c, d, so):
     name = '%s_%s' % (so, _slug(c['channel']))
@@ -217,25 +233,27 @@ def _deliverables(c, d, so):
     items = []
     v = sorted(glob.glob(os.path.join(d, 'out', '*_1080p.mp4')))
     if not v: sys.exit('no final video: out/*_1080p.mp4 missing (run skill produce first)')
-    items.append((v[-1], name + '.mp4'))
+    items.append((v[-1], name + '_1080p.mp4'))
     srt = os.path.join(d, 'data', 'fixed.srt')
     if os.path.exists(srt): items.append((srt, '%s.%s.srt' % (name, loc)))
-    for f in sorted(glob.glob(os.path.join(d, 'thumb', 'thumbnail_*.png'))): items.append((f, '%s_%s' % (name, os.path.basename(f))))
-    for rel, nm in (('script/10_metadata.md', name + '_metadata.md'), ('script/tags.txt', name + '_tags.txt')):
-        if os.path.exists(os.path.join(d, rel)): items.append((os.path.join(d, rel), nm))
+    for f in sorted(glob.glob(os.path.join(d, 'thumb', 'thumbnail_*.png'))): items.append((f, '%s_%s' % (so, os.path.basename(f))))
+    for rel, nm in (('script/10_metadata.md', '%s_metadata.md' % so), ('script/tags.txt', '%s_tags.txt' % so),
+                    ('data/credits.csv', '%s_credits.csv' % so)):
+        if os.path.exists(os.path.join(d, rel)): items.append((os.path.join(d, rel), os.path.join(DOCS, nm)))
     return items
 
 def cmd_export(a):
     c = load(); d = _vdir(a.so); dest = _dest(c, a.so); os.makedirs(dest, exist_ok=True)
     rows = []
     for src, nm in _deliverables(c, d, a.so):
-        out = os.path.join(dest, nm)
+        out = os.path.join(dest, nm); os.makedirs(os.path.dirname(out), exist_ok=True)
         if os.path.exists(out):
             same = _sha(src) == _sha(out)
             if not same: sys.exit('refusing to overwrite a different file: %s (ask the user)' % out)
             rows.append({'file': nm, 'status': 'already there, identical'}); continue
         shutil.copy2(src, out)
         rows.append({'file': nm, 'status': 'copied', 'match': _sha(src) == _sha(out)})
+    for sub in ('Ảnh', 'music'): os.makedirs(os.path.join(dest, sub), exist_ok=True)
     ok = all(r.get('match', True) for r in rows)
     print(json.dumps({'dest': dest, 'files': rows, 'all_match': ok}, ensure_ascii=False, indent=2))
     sys.exit(0 if ok else 1)
@@ -247,7 +265,7 @@ def cmd_archive(a):
     for g in ('export_verified', 'publish_ok'):
         gf = os.path.join(d, 'gates.json'); st = json.load(open(gf, encoding='utf-8')) if os.path.exists(gf) else {}
         if g not in st and a.yes: sys.exit('gate %s not approved: finish export and ask the user first' % g)
-    final = sorted(glob.glob(os.path.join(dest, '*.mp4')))
+    final = sorted(glob.glob(os.path.join(dest, '*_1080p.mp4')) or glob.glob(os.path.join(dest, '*.mp4')))
     if not final: sys.exit('final video is not in the delivery folder yet: run `studio.py export` first')
     files = []
     for root, dirs, fs in os.walk(d):
@@ -255,10 +273,11 @@ def cmd_archive(a):
         if any(rel == r or rel.startswith(r + os.sep) for r in REBUILDABLE): dirs[:] = []; continue
         for f in fs:
             if f.endswith(('.wav', '_master.mp4', '_720p.mp4', '.pyc', '.DS_Store')) or '_1080p' in f: continue
+            if rel == 'data' and f == 'assets.csv': continue  # bảng asset tạm: xóa cùng thư mục làm việc
             files.append(os.path.join(root, f))
     size = sum(os.path.getsize(f) for f in files); total = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(d) for f in fs)
     info = {'work_dir': d, 'files_packed': len(files), 'pack_mb': round(size / 1e6), 'work_mb': round(total / 1e6),
-            'pack_to': os.path.join(dest, 'source', '%s_source.tar.gz' % a.so)}
+            'pack_to': _pack_path(c, a.so)}
     if not a.yes:
         info['dry_run'] = 'add --yes to pack the source and move the working folder to the Trash'; print(json.dumps(info, indent=2)); return
     os.makedirs(os.path.dirname(info['pack_to']), exist_ok=True)
@@ -270,7 +289,8 @@ def cmd_archive(a):
     shutil.move(d, tgt); info['trash'] = tgt; print(json.dumps(info, indent=2))
 
 def cmd_restore(a):
-    c = load(); tar = os.path.join(_dest(c, a.so), 'source', '%s_source.tar.gz' % a.so)
+    c = load(); tar = _pack_path(c, a.so)
+    if not os.path.exists(tar): tar = os.path.join(_dest(c, a.so), 'source', '%s_source.tar.gz' % a.so)
     if not os.path.exists(tar): sys.exit('no source package: ' + tar)
     root = os.path.join(work_root(c), c['channel'])
     if os.path.exists(os.path.join(root, a.so)): sys.exit('working folder already exists')
@@ -279,21 +299,159 @@ def cmd_restore(a):
     print('restored to', os.path.join(root, a.so), '(re-render chunks and audio to rebuild)')
 
 STATUSES = ['idea', 'script', 'produced', 'ready', 'published']
+LIB_COLS = ['Số', 'Tiêu đề', 'Trạng thái', 'Từ khóa chính', 'Độ dài (phút)', 'Phong cách', 'Cập nhật', 'Link YouTube', 'Ghi chú']
+LIB_SAMPLE = ['000', '(mẫu) Tiêu đề video', 'idea', 'từ khóa chính', '15', 'lemo-hon-hop', '', '', 'Dòng mẫu, xóa hoặc ghi đè khi có video thật']
+
+def _lib_path(c):
+    if c.get('library_path'): return os.path.expanduser(c['library_path'])
+    base = os.path.expanduser(c.get('channel_dir') or os.path.join(c.get('storage_dir', '.'), c.get('channel', '')))
+    return os.path.join(base, 'Thư viện %s.csv' % c.get('channel', 'kênh'))
+
+def _lib_read(f):
+    import csv
+    if not os.path.exists(f): return []
+    with open(f, encoding='utf-8-sig', newline='') as fh: return [r for r in csv.DictReader(fh)]
+
+def _lib_write(f, rows):
+    import csv
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, 'w', encoding='utf-8-sig', newline='') as fh:   # utf-8-sig để Excel/Sheets đọc đúng tiếng Việt
+        w = csv.DictWriter(fh, fieldnames=LIB_COLS); w.writeheader()
+        for r in rows: w.writerow({k: r.get(k, '') for k in LIB_COLS})
+
+def _lib_init(c):
+    f = _lib_path(c)
+    if not os.path.exists(f):
+        _lib_write(f, [dict(zip(LIB_COLS, LIB_SAMPLE))])
+    return f
+
+# Thư viện là Google Sheet có sẵn (library_sheet = ID): lệnh không ghi được Sheet, chỉ nói rõ dòng cần ghi để Claude ghi bằng công cụ Sheets.
+SHEET_STATUS = {'idea': 'Ý tưởng', 'script': 'Đã chốt kịch bản', 'produced': 'Đã dựng', 'ready': 'Sẵn sàng đăng', 'published': 'Đã đăng'}
+
+def _sheet_update(c, a):
+    cols = {'Tên video': a.title, 'Trạng thái': SHEET_STATUS.get(a.status) if a.status else None, 'Link video': a.url,
+            'Ghi chú': a.note, 'Chủ đề / ý tưởng': a.keyword}
+    if a.minutes: cols['Thời lượng'] = '%s phút' % a.minutes
+    if a.status == 'published': cols['Ngày đăng'] = datetime.datetime.now().strftime('%d/%m/%Y')
+    cols = {k: v for k, v in cols.items() if v}
+    d = _dest(c, a.so); tag = lambda n: any(os.path.exists(os.path.join(d, x)) for x in n)
+    if a.status == 'ready':
+        cols['Video output (%s)' % (c.get('channel_no', '') + '.2' if c.get('channel_no') else 'thư mục video')] = 'Đã có: %s_%s_1080p.mp4 + phụ đề + thumbnail + metadata (giao hàng %s)' % (a.so, _slug(c['channel']), datetime.datetime.now().strftime('%d/%m/%Y'))
+    return {'sheet': c['library_sheet'], 'tab': 'Thư viện', 'header_row': 4, 'ma_cot': 'B', 'ma_video': a.so,
+            'cach_lam': 'tìm dòng có cột Mã (B) = ma_video, không có thì thêm dòng cuối; chỉ ghi các cột trong "ghi"; không đụng cột khác',
+            'ghi': cols}
 
 def cmd_library(a):
-    c = load(); f = os.path.join(os.path.expanduser(c['storage_dir']), c['channel'], 'library.json')
-    lib = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}
+    c = load()
+    if c.get('library_sheet') and a.action != 'init':
+        if a.action == 'set':
+            if a.status == 'published' and a.by != 'user': sys.exit('"published" is set only when the user says it was posted: use --by user')
+            print(json.dumps(_sheet_update(c, a), ensure_ascii=False, indent=2))
+        else: print(json.dumps({'sheet': c['library_sheet'], 'tab': 'Thư viện', 'ghi_chu': 'đọc bằng công cụ Google Sheets'}, ensure_ascii=False))
+        return
+    f = _lib_path(c)
+    if a.action == 'init':
+        existed = os.path.exists(f); _lib_init(c); print(json.dumps({'file': f, 'created': not existed}, ensure_ascii=False)); return
+    rows = _lib_read(f)
     if a.action == 'set':
-        e = lib.setdefault(a.so, {})
+        if not a.so: sys.exit('thiếu số video')
         if a.status:
             if a.status not in STATUSES: sys.exit('status must be one of %s' % STATUSES)
             if a.status == 'published' and a.by != 'user': sys.exit('"published" is set only when the user says it was posted: use --by user')
-            e['status'] = a.status
-        if a.title: e['title'] = a.title
-        if a.url: e['url'] = a.url
-        e['updated'] = datetime.datetime.now().isoformat(timespec='seconds')
-        os.makedirs(os.path.dirname(f), exist_ok=True); json.dump(lib, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
-    print(json.dumps(lib if not a.so or a.action == 'list' else {a.so: lib.get(a.so)}, ensure_ascii=False, indent=2))
+        rows = [r for r in rows if r['Số'] != '000']
+        r = next((r for r in rows if r['Số'] == a.so), None)
+        if r is None: r = {'Số': a.so, 'Phong cách': c.get('style', '')}; rows.append(r)
+        for col, v in (('Trạng thái', a.status), ('Tiêu đề', a.title), ('Link YouTube', a.url), ('Từ khóa chính', a.keyword),
+                       ('Độ dài (phút)', a.minutes), ('Phong cách', a.style), ('Ghi chú', a.note)):
+            if v: r[col] = v
+        r['Cập nhật'] = datetime.datetime.now().strftime('%Y-%m-%d')
+        rows.sort(key=lambda r: r['Số']); _lib_write(f, rows)
+    show = rows if a.action == 'list' or not a.so else [r for r in rows if r['Số'] == a.so]
+    print(json.dumps({'file': f, 'rows': show}, ensure_ascii=False, indent=2))
+
+# ---- cây thư mục kênh + thư viện mẫu
+TREE = ['{n}.1 - Kịch bản', '{n}.2 - Video {k}', '{n}.3 - Short {k}']   # mẫu chung; thư mục riêng của kênh (vd Test Clone, Video dự phòng của Não Sầu Riêng) người dùng tự thêm
+
+def cmd_find_drive(a):
+    import glob as g
+    roots = sorted(g.glob(os.path.expanduser('~/Library/CloudStorage/GoogleDrive-*/My Drive')) + g.glob(os.path.expanduser('~/Google Drive/My Drive')))
+    out = []
+    for r in roots:
+        ws = [os.path.join(r, x) for x in sorted(os.listdir(r)) if 'workspace' in x.lower() and os.path.isdir(os.path.join(r, x))]
+        out.append({'my_drive': r, 'workspace_goi_y': ws})
+    print(json.dumps({'drive': out, 'ghi_chu': 'rỗng = chưa cài Google Drive cho máy tính; chọn lưu local'}, ensure_ascii=False, indent=2))
+
+def cmd_init_tree(a):
+    c = load()
+    if not c.get('channel'): sys.exit('chưa có tên kênh: chạy setup trước')
+    root = os.path.expanduser(a.root)
+    if not os.path.isdir(root):
+        if not a.create: sys.exit('không có thư mục %s (thêm --create để tạo)' % root)
+        os.makedirs(root)
+    nums = [int(x.split(' - ')[0]) for x in os.listdir(root) if ' - ' in x and x.split(' - ')[0].isdigit()]
+    mine = next((x for x in os.listdir(root) if x.endswith(' - ' + c['channel']) and x.split(' - ')[0].isdigit()), None)
+    n = int(mine.split(' - ')[0]) if mine else (a.number or (max(nums) + 1 if nums else 1))
+    chdir = os.path.join(root, mine or '%d - %s' % (n, c['channel']))
+    made = []
+    for t in TREE:
+        d = os.path.join(chdir, t.format(n=n, k=c['channel']))
+        if not os.path.isdir(d): os.makedirs(d); made.append(os.path.basename(d))
+    c.update({'storage': a.storage, 'storage_dir': root, 'channel_dir': chdir, 'channel_no': str(n),
+              'script_dir': os.path.join(chdir, TREE[0].format(n=n, k=c['channel'])),
+              'video_dir': os.path.join(chdir, TREE[1].format(n=n, k=c['channel'])),
+              'short_dir': os.path.join(chdir, TREE[2].format(n=n, k=c['channel']))})
+    kf = os.path.join(chdir, 'CLAUDE-kenh.md')   # quy tắc riêng của kênh, đọc ở đầu mỗi video
+    if not os.path.exists(kf):
+        open(kf, 'w', encoding='utf-8').write('# %s: quy tắc riêng của kênh\n\nGhi ở đây các quy tắc đã chốt cho cả kênh (giọng, từ cấm, quy ước tên file). Claude đọc file này đầu mỗi video.\n' % c['channel']); made.append('CLAUDE-kenh.md')
+    c.pop('library_path', None) if not a.library else c.__setitem__('library_path', os.path.expanduser(a.library))
+    for k, v in DEFAULT.items(): c.setdefault(k, v)
+    save(c); lib = None if c.get('library_sheet') else _lib_init(c)
+    print(json.dumps({'kenh': chdir, 'tao_moi': made, 'thu_vien': lib, 'storage': a.storage}, ensure_ascii=False, indent=2))
+
+# ---- model theo giai đoạn, ghi chú, hoàn tất
+def cmd_model(a):
+    c = load(); k = 'model_script' if a.stage == 'script' else 'model_build'
+    print(c.get(k) or DEFAULT[k])
+
+def cmd_note(a):
+    d = _vdir(a.so)
+    with open(os.path.join(d, 'NOTES.md'), 'a', encoding='utf-8') as f: f.write('- %s: %s\n' % (datetime.date.today().isoformat(), a.text))
+    print('đã ghi NOTES.md')
+
+def cmd_finish(a):
+    """Một lệnh cho bước giao hàng: export + duyệt export_verified (agent, có bằng chứng) + thư viện = ready."""
+    c = load(); d = _vdir(a.so)
+    import io, contextlib
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf): cmd_export(a)
+    except SystemExit as e:
+        if e.code not in (0, None): print(buf.getvalue()); sys.exit(e.code)
+    res = json.loads(buf.getvalue()); print(buf.getvalue())
+    n = len(res['files'])
+    cmd_gate(argparse.Namespace(action='approve', so=a.so, gate='export_verified', by='agent', note='%d file khớp byte (all_match true)' % n))
+    cmd_library(argparse.Namespace(action='set', so=a.so, status='ready', title=a.title, url=None, by='agent', keyword=None,
+                                   minutes=a.minutes, style=None, note=None))
+
+def cmd_style(a):
+    idx = json.load(open(os.path.join(ROOT, 'styles', 'index.json'), encoding='utf-8')); c = load()
+    d = _vdir(a.video) if a.video else None
+    vs = None
+    if d:
+        try: vs = json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8')).get('style')
+        except Exception: pass
+    cur = vs or c.get('style') or DEFAULT['style']
+    if a.action == 'use':
+        if a.id not in [x['id'] for x in idx]: sys.exit('phong cách lạ: %s (xem: studio.py style list)' % a.id)
+        if d:
+            f = os.path.join(d, 'VIDEO.json'); v = json.load(open(f, encoding='utf-8')); v['style'] = a.id
+            json.dump(v, open(f, 'w', encoding='utf-8'), indent=2)
+        else: c['style'] = a.id; save(c)
+        cur = a.id
+    out = {'dang_dung': cur, 'pham_vi': 'video %s' % a.video if d else 'mặc định của kênh',
+           'huong_dan': os.path.join(ROOT, 'styles', cur, 'STYLE.md')}
+    if a.action == 'list': out['danh_sach'] = [dict(x, dang_dung=(x['id'] == cur)) for x in idx]
+    print(json.dumps(out, ensure_ascii=False, indent=2))
 
 def cmd_profile(a): print(json.dumps(load(), ensure_ascii=False, indent=2))
 
@@ -349,13 +507,15 @@ def cmd_progress(a):
     has = lambda p: os.path.exists(os.path.join(d, p))
     gf = os.path.join(d, 'gates.json'); st = json.load(open(gf, encoding='utf-8')) if os.path.exists(gf) else {}
     # xong = có file VÀ cổng chốt của bước đã duyệt
-    steps = [('script', has('script/08_final.txt'), 'script_locked'),
-             ('produce', bool(glob.glob(os.path.join(d, 'out', '*_1080p.mp4'))), 'final_rendered'),
-             ('thumbnail', has('thumb/ngang_co_chu.png'), 'thumb_approved'),
-             ('seo', has('script/10_metadata.md'), 'chapters_filled')]
-    done = [n for n, ok, g in steps if ok and g in st]
-    wait = [{'buoc': n, 'cho_chot': g} for n, ok, g in steps if ok and g not in st]
-    nxt = next((n for n, ok, g in steps if not (ok and g in st)), 'publish')
+    gm = lambda *gs: all(x in st for x in gs)
+    steps = [('script', has('script/08_final.txt'), ('script_locked',)),
+             ('produce', bool(glob.glob(os.path.join(d, 'out', '*_1080p.mp4'))), ('final_rendered',)),
+             ('thumbnail', bool(glob.glob(os.path.join(d, 'thumb', 'thumbnail_*.png'))), ('thumb_approved',)),
+             ('seo', has('script/10_metadata.md'), ('seo_title', 'chapters_filled')),
+             ('publish', 'export_verified' in st, ('publish_ok',))]
+    done = [n for n, ok, g in steps if ok and gm(*g)]
+    wait = [{'buoc': n, 'cho_chot': [x for x in g if x not in st]} for n, ok, g in steps if ok and not gm(*g)]
+    nxt = next((n for n, ok, g in steps if not (ok and gm(*g))), 'xong')
     strict = _auto(d) is not True
     todo = []
     for g in _gates():
@@ -380,10 +540,16 @@ def main():
     s = sp.add_parser('export'); s.add_argument('so'); s.set_defaults(f=cmd_export)
     s = sp.add_parser('archive'); s.add_argument('so'); s.add_argument('--yes', action='store_true'); s.set_defaults(f=cmd_archive)
     s = sp.add_parser('restore'); s.add_argument('so'); s.set_defaults(f=cmd_restore)
-    s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
+    s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
+    s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.set_defaults(f=cmd_style)
+    sp.add_parser('find-drive').set_defaults(f=cmd_find_drive)
+    s = sp.add_parser('init-tree'); s.add_argument('--root', required=True); s.add_argument('--storage', choices=['drive', 'local'], required=True); s.add_argument('--number', type=int); s.add_argument('--create', action='store_true'); s.add_argument('--library'); s.set_defaults(f=cmd_init_tree)
+    s = sp.add_parser('model'); s.add_argument('stage', choices=['script', 'build']); s.set_defaults(f=cmd_model)
+    s = sp.add_parser('note'); s.add_argument('so'); s.add_argument('text'); s.set_defaults(f=cmd_note)
+    s = sp.add_parser('finish'); s.add_argument('so'); s.add_argument('--title', required=True); s.add_argument('--keyword'); s.add_argument('--minutes'); s.set_defaults(f=cmd_finish)
     sp.add_parser('install-env').set_defaults(f=cmd_install_env)
     sp.add_parser('style-path').set_defaults(f=cmd_style_path)
-    s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.set_defaults(f=cmd_gate)
+    s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.add_argument('--external', action='store_true'); s.set_defaults(f=cmd_gate)
     s = sp.add_parser('style-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_style_check)
     s = sp.add_parser('new-video'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)

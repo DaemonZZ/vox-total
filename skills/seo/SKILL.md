@@ -16,6 +16,9 @@ Reply in the user's language. Language, tone and legal wording come from the cha
 | `chapters_filled` | **agent** | Chapter times come from the **final** SRT, each checked by reading the cues around it. Escalate if any chapter is more than 10 s off the real content. |
 Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice / evidence>"`.
 
+## Model
+**Model for this stage:** `studio.py model build` prints it (default Sonnet `claude-sonnet-5-5`, set per channel with `studio.py set model_build=…`). If the session runs another model, switch with `set_session_model` (session id `self`; the app asks the user to approve). If refused or it cannot switch, tell the user to type `/model <id>` and continue after that.
+
 ## Steps
 1. **Research the main keyword** (`references/research.md`): autocomplete for 3–5 seed terms, the top 10 results, tags of top videos. Save raw evidence next to the metadata (`script/data/seo_suggest.md`, `seo_top.md`, `seo_tags.md`). Choose the main keyword by what people really type and what top videos leave unanswered; write down the gap.
 2. **Draft** the metadata from the template: main + secondary keywords, 3 title options, description, 12–25 tags. Title rules: pain + curiosity + specifics, main keyword first, ≤ 70 chars, truthful (see the thumbnail skill's `titles.md`, the same rules). Description: keyword and promise within the first 160 characters, bullet list of what the video covers, chapters, a note on what the video is not, fictional characters, legal status and data dates, and sources.

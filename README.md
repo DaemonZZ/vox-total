@@ -16,6 +16,12 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 | `/vox-total:setup` | Tên kênh, host, logo, nơi lưu (Drive/local), API voice/ảnh/animation, nhạc |
 | `/vox-total:new-video 001` | Tạo video mới, chọn lối vào: ý tưởng hoặc video nguồn |
 | `/vox-total:continue 001` | Xem đang ở bước nào và làm tiếp |
+| `/vox-total:phong-cach` | Chọn phong cách dựng: Vox cơ bản (giấy cắt dán), Lemo hỗn hợp |
+| `/vox-total:kich-ban 001` | Giai đoạn 1: kịch bản (bắt buộc trước các giai đoạn sau) |
+| `/vox-total:dung-video 001` | Giai đoạn 2: dựng video (cần kịch bản đã chốt) |
+| `/vox-total:lam-thumbnail 001` | Giai đoạn 3: thumbnail (cần kịch bản đã chốt) |
+| `/vox-total:lam-seo 001` | Giai đoạn 4: SEO, chương, tags (cần kịch bản đã chốt) |
+| `/vox-total:giao-hang 001` | Giai đoạn 5: giao hàng, thư viện, dọn dẹp (cần kịch bản đã chốt) |
 
 ## Dữ liệu người dùng (không nằm trong repo)
 - Hồ sơ kênh: `~/.vox-total/config.json`; khóa API: `~/.vox-total/secrets.env` (quyền 600).

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "giay-cat-dan",
+    "name": "Vox cơ bản (giấy cắt dán)",
+    "fits": "lịch sử, tin tức, khoa học, chuyện về người thật, địa điểm, bản đồ; nền giấy, ảnh thật xé mép, nhãn dán, camera trôi nhẹ; nhanh và nhẹ nhất"
+  },
+  {
+    "id": "lemo-hon-hop",
+    "name": "Lemo hỗn hợp",
+    "fits": "video giải thích nhiều ý rời nhau cần đổi chất liệu liên tục (tiền, thủ tục, so sánh, chuyện có nhân vật vẽ); mỗi cảnh một phong cách Lemo, Vox chỉ làm nền nối"
+  }
+]

@@ -103,7 +103,16 @@
       "id": "storyboard_approved",
       "skill": "produce",
       "type": "user",
-      "label": "Duyệt bảng cảnh/storyboard và cho phép dựng (một lần xác nhận, không dựng cả đợt trước mốc này)"
+      "label": "Duyệt bảng cảnh/storyboard (chưa phải lệnh dựng)"
+    },
+    {
+      "id": "build_go",
+      "skill": "produce",
+      "type": "user",
+      "after": [
+        "storyboard_approved"
+      ],
+      "label": "Người dùng nhắn \"dựng đi\" (câu chốt riêng, sau khi duyệt storyboard) trước khi render cả đợt. Không suy ra từ \"ok\" hay từ việc duyệt storyboard"
     },
     {
       "id": "assets_collected",
@@ -124,7 +133,10 @@
       "skill": "produce",
       "type": "agent",
       "label": "Đã dựng hết cảnh: collect rỗng, không cảnh trống quá 2 giây, đã xem bảng ảnh tĩnh",
-      "escalate_if": "còn từ không tìm thấy sau khi sửa; cảnh nghiêm (nạn nhân, người thật) cần người dùng xem trước; render lỗi lặp lại"
+      "escalate_if": "còn từ không tìm thấy sau khi sửa; cảnh nghiêm (nạn nhân, người thật) cần người dùng xem trước; render lỗi lặp lại",
+      "after": [
+        "build_go"
+      ]
     },
     {
       "id": "audio_mixed",
