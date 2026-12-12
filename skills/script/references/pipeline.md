@@ -14,6 +14,7 @@ Write, in this order:
 7. **Calls to action** from `style.json` → `cta`: the closing comment question, and, when `soft_subscribe_after_opening` is `flexible` or `required`, where the soft subscribe line sits (end of the opening, before the refrain) and its idea in a few words.
 8. **Open questions** for the user, numbered Q1…Qn, each with a recommended answer.
 9. **Do not overlap**: topics other videos of the channel cover; call back in one sentence, never re-teach.
+10. **Clone only (`studio.py clone <id>` prints `goc` or `sua`):** `goc` → a short table "điểm giữ nguyên từ bản gốc" and the list of source claims still to verify; `sua` → the section "Thay đổi so với bản gốc" (item · bản gốc · bản sửa · lý do) and the wording options for the opening, refrain and transitions.
 
 ## Step 5: drafting
 - One part at a time. After each: syllable count vs budget (running total), checker output, list of facts "to verify in step 7", the jokes used.

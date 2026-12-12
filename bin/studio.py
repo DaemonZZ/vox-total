@@ -480,6 +480,12 @@ def cmd_style(a):
     if a.action == 'list': out['danh_sach'] = [dict(x, dang_dung=(x['id'] == cur)) for x in idx]
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
+def cmd_clone(a):
+    d = _vdir(a.so); f = os.path.join(d, 'VIDEO.json'); v = json.load(open(f, encoding='utf-8'))
+    if a.mode:
+        v['clone'] = a.mode; json.dump(v, open(f, 'w', encoding='utf-8'), indent=2)
+    print(v.get('clone') or 'chưa chọn')
+
 def cmd_profile(a): print(json.dumps(load(), ensure_ascii=False, indent=2))
 
 def cmd_new_video(a):
@@ -570,6 +576,7 @@ def main():
     s = sp.add_parser('restore'); s.add_argument('so'); s.set_defaults(f=cmd_restore)
     s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
     s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.set_defaults(f=cmd_style)
+    s = sp.add_parser('clone'); s.add_argument('so'); s.add_argument('mode', nargs='?', choices=['goc', 'sua']); s.set_defaults(f=cmd_clone)
     sp.add_parser('find-drive').set_defaults(f=cmd_find_drive)
     s = sp.add_parser('init-tree'); s.add_argument('--root', required=True); s.add_argument('--storage', choices=['drive', 'local'], required=True); s.add_argument('--number', type=int); s.add_argument('--create', action='store_true'); s.add_argument('--library'); s.set_defaults(f=cmd_init_tree)
     s = sp.add_parser('model'); s.add_argument('stage', choices=['script', 'build']); s.set_defaults(f=cmd_model)
