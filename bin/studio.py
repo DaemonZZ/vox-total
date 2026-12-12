@@ -10,11 +10,63 @@ KEYS = {'work_dir','subtitle_locale','channel','host','language','voice_style','
 DEFAULT = {'logo_corner':'top-right','logo_opacity':0.35,'storage':'local','voice_speed':1.0,'style':'lemo-hon-hop',
            'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5'}
 
-def load():
+# Nhiều kênh: config.json = {version, active, channels:{tên: cấu hình phẳng}} + bản sao phẳng của kênh đang dùng ở gốc (để bản plugin cũ vẫn đọc được).
+FORCE = [None]   # kênh chọn cho lần chạy này (--channel, hoặc suy từ số video)
+
+def _raw():
     try: return json.load(open(CFG, encoding='utf-8'))
     except FileNotFoundError: return {}
-def save(c):
-    os.makedirs(H, exist_ok=True); json.dump(c, open(CFG,'w',encoding='utf-8'), ensure_ascii=False, indent=2)
+
+def _migrate(r):
+    if 'channels' in r: return r
+    if r.get('channel'): return {'version': 2, 'active': r['channel'], 'channels': {r['channel']: r}}
+    return {'version': 2, 'active': '', 'channels': {}}
+
+def _cur(r): return FORCE[0] or os.environ.get('VOX_CHANNEL') or r.get('active')
+
+def load():
+    r = _migrate(_raw()); n = _cur(r)
+    if FORCE[0] and FORCE[0] not in r['channels']: sys.exit('không có kênh "%s" (xem: studio.py channels)' % FORCE[0])
+    return dict(r['channels'].get(n, {}))
+
+def save(c, make_active=False):
+    r = _migrate(_raw()); n = c.get('channel') or _cur(r)
+    if not n: sys.exit('chưa có tên kênh')
+    r['channels'][n] = c
+    if make_active or not r.get('active'): r['active'] = n
+    mirror = dict(r['channels'].get(r['active'], {}))
+    out = dict(mirror, version=2, active=r['active'], channels=r['channels'])
+    os.makedirs(H, exist_ok=True); json.dump(out, open(CFG, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+
+def _channel_of_video(so):
+    r = _migrate(_raw()); act = r.get('active')
+    cands = [n for n, cfg in r['channels'].items() if os.path.isdir(os.path.join(work_root(cfg), n, so))]
+    if not cands: return None
+    if act in cands or len(cands) == 1: return act if act in cands else cands[0]
+    sys.exit('video %s có ở nhiều kênh (%s): thêm --channel "<kênh>"' % (so, ', '.join(cands)))
+
+def cmd_channels(a):
+    r = _migrate(_raw())
+    print(json.dumps({'dang_dung': r.get('active'), 'kenh': [{'ten': n, 'thu_muc_kenh': cfg.get('channel_dir', ''), 'thu_vien': cfg.get('library_sheet') or cfg.get('library_path') or '',
+                      'phong_cach': cfg.get('style', '')} for n, cfg in r['channels'].items()]}, ensure_ascii=False, indent=2))
+
+def cmd_use(a):
+    r = _migrate(_raw())
+    if a.name not in r['channels']: sys.exit('không có kênh "%s" (xem: studio.py channels)' % a.name)
+    FORCE[0] = a.name; save(r['channels'][a.name], make_active=True); print('đang dùng kênh', a.name)
+
+def cmd_add_channel(a):
+    r = _migrate(_raw())
+    if a.name in r['channels']: sys.exit('kênh "%s" đã có: dùng studio.py use' % a.name)
+    base = {}
+    if a.copy_from:
+        if a.copy_from not in r['channels']: sys.exit('không có kênh "%s"' % a.copy_from)
+        # chỉ chép lựa chọn kỹ thuật (nhà cung cấp, thư mục làm việc, ngôn ngữ), không chép thư mục, thư viện, logo, văn phong của kênh kia
+        for k in ('work_dir', 'language', 'subtitle_locale', 'voice_provider', 'voice_speed', 'image_provider', 'animation_provider', 'music_provider', 'style', 'model_script', 'model_build', 'storage'):
+            if k in r['channels'][a.copy_from]: base[k] = r['channels'][a.copy_from][k]
+    base['channel'] = a.name
+    for k, v in DEFAULT.items(): base.setdefault(k, v)
+    FORCE[0] = a.name; save(base, make_active=True); print('đã thêm kênh', a.name, '(đang dùng); chạy tiếp setup cho kênh này')
 
 def work_root(c):
     return os.path.expanduser(c.get('work_dir') or '~/vox-total-work')
@@ -34,11 +86,11 @@ def _link():
 
 def cmd_status(a):
     _link()
-    c = load(); m = missing(c)
+    c = load(); m = missing(c); r = _migrate(_raw()); others = [n for n in r['channels'] if n != c.get('channel')]
     keys = sorted(k.split('=')[0] for k in open(SEC).read().split() ) if os.path.exists(SEC) else []
     if a.brief:
-        print('vox-total: ' + ('chưa setup, chạy /vox-total:setup' if m else f'kênh "{c["channel"]}" sẵn sàng')); return
-    print(json.dumps({'config': c, 'thieu': m, 'khoa_da_luu': keys,
+        print('vox-total: ' + ('chưa setup, chạy /vox-total:setup' if m else f'kênh "{c["channel"]}" sẵn sàng') + (' (kênh khác: %s)' % ', '.join(others) if others else '')); return
+    print(json.dumps({'config': c, 'kenh_khac': others, 'thieu': m, 'khoa_da_luu': keys,
                       'ffmpeg': bool(shutil.which('ffmpeg'))}, ensure_ascii=False, indent=2))
 
 def cmd_set(a):
@@ -46,6 +98,7 @@ def cmd_set(a):
     for kv in a.pairs:
         k, _, v = kv.partition('=')
         if k not in KEYS: sys.exit(f'khóa cấu hình lạ: {k}')
+        if k == 'channel' and c.get('channel') and c['channel'] != v: sys.exit('đang ở kênh "%s": thêm kênh khác bằng studio.py add-channel "%s", không đổi tên bằng set' % (c['channel'], v))
         c[k] = float(v) if k in ('voice_speed','logo_opacity') else v
     for k, v in DEFAULT.items(): c.setdefault(k, v)
     save(c); print('đã lưu', ', '.join(p.split('=')[0] for p in a.pairs))
@@ -563,7 +616,7 @@ def cmd_progress(a):
     print(json.dumps({'thu_muc': d, 'buoc_tiep': nxt, 'auto_mode': _auto(d), 'cho_nguoi_dung_xac_nhan': pend, 'agent_tu_quyet': auto, 'xong': done, 'co_file_nhung_chua_chot': wait}, ensure_ascii=False))
 
 def main():
-    p = argparse.ArgumentParser(); sp = p.add_subparsers(dest='cmd', required=True)
+    p = argparse.ArgumentParser(); p.add_argument('--channel', help='chạy cho kênh này thay vì kênh đang dùng'); sp = p.add_subparsers(dest='cmd', required=True)
     s = sp.add_parser('status'); s.add_argument('--brief', action='store_true'); s.set_defaults(f=cmd_status)
     s = sp.add_parser('set'); s.add_argument('pairs', nargs='+'); s.set_defaults(f=cmd_set)
     s = sp.add_parser('set-key'); s.add_argument('name'); s.set_defaults(f=cmd_set_key)
@@ -577,6 +630,9 @@ def main():
     s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
     s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.set_defaults(f=cmd_style)
     s = sp.add_parser('clone'); s.add_argument('so'); s.add_argument('mode', nargs='?', choices=['goc', 'sua']); s.set_defaults(f=cmd_clone)
+    sp.add_parser('channels').set_defaults(f=cmd_channels)
+    s = sp.add_parser('use'); s.add_argument('name'); s.set_defaults(f=cmd_use)
+    s = sp.add_parser('add-channel'); s.add_argument('name'); s.add_argument('--from', dest='copy_from'); s.set_defaults(f=cmd_add_channel)
     sp.add_parser('find-drive').set_defaults(f=cmd_find_drive)
     s = sp.add_parser('init-tree'); s.add_argument('--root', required=True); s.add_argument('--storage', choices=['drive', 'local'], required=True); s.add_argument('--number', type=int); s.add_argument('--create', action='store_true'); s.add_argument('--library'); s.set_defaults(f=cmd_init_tree)
     s = sp.add_parser('model'); s.add_argument('stage', choices=['script', 'build']); s.set_defaults(f=cmd_model)
@@ -588,5 +644,10 @@ def main():
     s = sp.add_parser('style-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_style_check)
     s = sp.add_parser('new-video'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)
-    a = p.parse_args(); a.f(a)
+    a = p.parse_args()
+    if a.cmd not in ('use', 'add-channel', 'channels'):
+        if a.channel: FORCE[0] = a.channel
+        elif getattr(a, 'so', None) and a.cmd not in ('new-video', 'restore'): FORCE[0] = _channel_of_video(a.so)
+        if a.cmd == 'new-video': print('kênh: %s' % (FORCE[0] or load().get('channel') or '?'), file=sys.stderr)
+    a.f(a)
 main()

@@ -5,7 +5,9 @@ Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` 
 
 Trả lời bằng ngôn ngữ của người dùng. Chạy `python3 ~/.vox-total/plugin/bin/studio.py status` trước.
 
-Hỏi lần lượt (AskUserQuestion, mỗi lượt vài câu), rồi ghi bằng `studio.py set ...`:
+**Nhiều kênh:** `studio.py channels` cho biết kênh đã có. Đã có kênh mà người dùng muốn thêm kênh mới: `studio.py add-channel "<tên kênh>" [--from "<kênh đã có>"]` (`--from` chỉ chép lựa chọn kỹ thuật: nhà cung cấp voice/ảnh, thư mục làm việc, model, ngôn ngữ; không chép thư mục, thư viện, logo, văn phong), rồi hỏi các mục dưới đây cho kênh mới. Muốn sửa kênh đã có: `studio.py use "<tên>"` rồi hỏi. Đừng dùng `set channel=` để đổi sang kênh khác (lệnh từ chối). Khóa API dùng chung cho mọi kênh.
+
+Hỏi lần lượt (AskUserQuestion, mỗi lượt vài câu), rồi ghi bằng `studio.py set ...` (ghi vào kênh đang dùng):
 1. Tên kênh, tên host/nhân vật dẫn, ngôn ngữ, xưng hô và giọng kể.
 2. Logo: đường dẫn ảnh, góc đặt, độ mờ (mặc định góc trên phải, 0.35).
 3. **Nơi lưu và cây thư mục kênh** (làm một lần, rồi mọi video theo cây này):

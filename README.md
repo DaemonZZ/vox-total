@@ -16,6 +16,7 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 | `/vox-total:setup` | Tên kênh, host, logo, nơi lưu (Drive/local), API voice/ảnh/animation, nhạc |
 | `/vox-total:new-video 001` | Tạo video mới, chọn lối vào: ý tưởng hoặc video nguồn |
 | `/vox-total:continue 001` | Xem đang ở bước nào và làm tiếp |
+| `/vox-total:kenh` | Xem kênh, đổi kênh đang dùng, thêm kênh mới (quản lý nhiều kênh) |
 | `/vox-total:phong-cach` | Chọn phong cách dựng: Vox cơ bản (giấy cắt dán), Lemo hỗn hợp |
 | `/vox-total:kich-ban 001` | Giai đoạn 1: kịch bản (bắt buộc trước các giai đoạn sau) |
 | `/vox-total:dung-video 001` | Giai đoạn 2: dựng video (cần kịch bản đã chốt) |
