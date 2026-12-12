@@ -138,9 +138,11 @@ def cmd_gate(a):
             if not os.path.exists(os.path.join(d, 'script', '08_final.txt')): sys.exit('thiếu script/08_final.txt')
         else: _prereq(d, g, a.gate, st)
         st[a.gate] = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': a.by, 'note': a.note or ''}
+        hook = GATE_STATUS.get(a.gate)
     elif a.action == 'reset':
         st.pop(a.gate, None)
     json.dump(st, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2); print(a.action, a.gate)
+    if a.action == 'approve' and hook: _lib_hook(a.so, hook)
 
 def cmd_style_check(a):
     c = load(); m = missing(c)
@@ -298,9 +300,19 @@ def cmd_restore(a):
     with tarfile.open(tar) as tf: tf.extractall(root, filter='data') if sys.version_info >= (3, 12) else tf.extractall(root)
     print('restored to', os.path.join(root, a.so), '(re-render chunks and audio to rebuild)')
 
-STATUSES = ['idea', 'script', 'produced', 'ready', 'published']
+# Trạng thái đúng danh sách thả xuống (strict) của Sheet thư viện Não Sầu Riêng; "Tạm dừng" đặt tay, không nằm trong thứ tự tiến độ.
+STATUSES = ['Chưa viết', 'Đang viết kịch bản', 'Đã tạo kịch bản', 'Đã có voice', 'Đang dựng', 'Đã dựng', 'Sẵn sàng đăng', 'Đã đăng', 'Tạm dừng']
+ALIAS = {'idea': 'Chưa viết', 'script': 'Đã tạo kịch bản', 'produced': 'Đã dựng', 'ready': 'Sẵn sàng đăng', 'published': 'Đã đăng'}
+# cổng đã duyệt -> trạng thái thư viện (export_verified do lệnh finish lo; "Đã đăng" chỉ khi người dùng báo)
+GATE_STATUS = {'cluster_chosen': 'Đang viết kịch bản', 'script_locked': 'Đã tạo kịch bản', 'voice_ready': 'Đã có voice',
+               'build_go': 'Đang dựng', 'final_rendered': 'Đã dựng'}
+
+def _norm_status(x):
+    x = ALIAS.get(x, x)
+    if x not in STATUSES: sys.exit('trạng thái phải là một trong: %s' % STATUSES)
+    return x
 LIB_COLS = ['Số', 'Tiêu đề', 'Trạng thái', 'Từ khóa chính', 'Độ dài (phút)', 'Phong cách', 'Cập nhật', 'Link YouTube', 'Ghi chú']
-LIB_SAMPLE = ['000', '(mẫu) Tiêu đề video', 'idea', 'từ khóa chính', '15', 'lemo-hon-hop', '', '', 'Dòng mẫu, xóa hoặc ghi đè khi có video thật']
+LIB_SAMPLE = ['000', '(mẫu) Tiêu đề video', 'Chưa viết', 'từ khóa chính', '15', 'lemo-hon-hop', '', '', 'Dòng mẫu, xóa hoặc ghi đè khi có video thật']
 
 def _lib_path(c):
     if c.get('library_path'): return os.path.expanduser(c['library_path'])
@@ -326,26 +338,44 @@ def _lib_init(c):
     return f
 
 # Thư viện là Google Sheet có sẵn (library_sheet = ID): lệnh không ghi được Sheet, chỉ nói rõ dòng cần ghi để Claude ghi bằng công cụ Sheets.
-SHEET_STATUS = {'idea': 'Ý tưởng', 'script': 'Đã chốt kịch bản', 'produced': 'Đã dựng', 'ready': 'Sẵn sàng đăng', 'published': 'Đã đăng'}
 
 def _sheet_update(c, a):
-    cols = {'Tên video': a.title, 'Trạng thái': SHEET_STATUS.get(a.status) if a.status else None, 'Link video': a.url,
+    cols = {'Tên video': a.title, 'Trạng thái': a.status, 'Link video': a.url,
             'Ghi chú': a.note, 'Chủ đề / ý tưởng': a.keyword}
     if a.minutes: cols['Thời lượng'] = '%s phút' % a.minutes
-    if a.status == 'published': cols['Ngày đăng'] = datetime.datetime.now().strftime('%d/%m/%Y')
+    if a.status == 'Đã đăng': cols['Ngày đăng'] = datetime.datetime.now().strftime('%d/%m/%Y')
     cols = {k: v for k, v in cols.items() if v}
     d = _dest(c, a.so); tag = lambda n: any(os.path.exists(os.path.join(d, x)) for x in n)
-    if a.status == 'ready':
+    if a.status == 'Sẵn sàng đăng':
         cols['Video output (%s)' % (c.get('channel_no', '') + '.2' if c.get('channel_no') else 'thư mục video')] = 'Đã có: %s_%s_1080p.mp4 + phụ đề + thumbnail + metadata (giao hàng %s)' % (a.so, _slug(c['channel']), datetime.datetime.now().strftime('%d/%m/%Y'))
     return {'sheet': c['library_sheet'], 'tab': 'Thư viện', 'header_row': 4, 'ma_cot': 'B', 'ma_video': a.so,
             'cach_lam': 'tìm dòng có cột Mã (B) = ma_video, không có thì thêm dòng cuối; chỉ ghi các cột trong "ghi"; không đụng cột khác',
             'ghi': cols}
 
+def _lib_hook(so, status, create=False):
+    """Cổng vừa duyệt kéo trạng thái thư viện lên (không bao giờ lùi). Sheet: in dòng cần ghi để Claude ghi; CSV: tự ghi."""
+    c = load()
+    rank = lambda x: STATUSES.index(x) if x in STATUSES[:-1] else -1
+    ns = argparse.Namespace(action='set', so=so, status=status, title=None, url=None, by='agent', keyword=None, minutes=None, style=None, note=None)
+    if c.get('library_sheet'):
+        u = _sheet_update(c, ns); u['chi_nang_cap'] = 'đọc ô Trạng thái hiện tại; chỉ ghi nếu trạng thái mới đứng SAU trong thu_tu (không lùi, không đè "Tạm dừng" khi người dùng chưa bảo)'
+        u['thu_tu'] = STATUSES[:-1]; u['neu_chua_co_dong'] = 'thêm dòng cuối: Thứ tự = số lớn nhất + 1, Mã = ma_video'
+        print('THƯ VIỆN: ' + json.dumps(u, ensure_ascii=False)); return
+    f = _lib_path(c)
+    if not (os.path.exists(f) or create): return
+    cur = next((r.get('Trạng thái', '') for r in _lib_read(f) if r['Số'] == so), '')
+    if rank(status) > rank(cur) and cur != 'Tạm dừng':
+        import io, contextlib
+        with contextlib.redirect_stdout(io.StringIO()): cmd_library(argparse.Namespace(**dict(vars(ns), status=status)))
+        print('THƯ VIỆN: %s -> %s' % (so, status))
+
 def cmd_library(a):
     c = load()
+    if a.action == 'set' and a.status:
+        a.status = _norm_status(a.status)
+        if a.status == 'Đã đăng' and a.by != 'user': sys.exit('"Đã đăng" chỉ ghi khi người dùng nói đã đăng: dùng --by user')
     if c.get('library_sheet') and a.action != 'init':
         if a.action == 'set':
-            if a.status == 'published' and a.by != 'user': sys.exit('"published" is set only when the user says it was posted: use --by user')
             print(json.dumps(_sheet_update(c, a), ensure_ascii=False, indent=2))
         else: print(json.dumps({'sheet': c['library_sheet'], 'tab': 'Thư viện', 'ghi_chu': 'đọc bằng công cụ Google Sheets'}, ensure_ascii=False))
         return
@@ -355,9 +385,6 @@ def cmd_library(a):
     rows = _lib_read(f)
     if a.action == 'set':
         if not a.so: sys.exit('thiếu số video')
-        if a.status:
-            if a.status not in STATUSES: sys.exit('status must be one of %s' % STATUSES)
-            if a.status == 'published' and a.by != 'user': sys.exit('"published" is set only when the user says it was posted: use --by user')
         rows = [r for r in rows if r['Số'] != '000']
         r = next((r for r in rows if r['Số'] == a.so), None)
         if r is None: r = {'Số': a.so, 'Phong cách': c.get('style', '')}; rows.append(r)
@@ -430,7 +457,7 @@ def cmd_finish(a):
     res = json.loads(buf.getvalue()); print(buf.getvalue())
     n = len(res['files'])
     cmd_gate(argparse.Namespace(action='approve', so=a.so, gate='export_verified', by='agent', note='%d file khớp byte (all_match true)' % n))
-    cmd_library(argparse.Namespace(action='set', so=a.so, status='ready', title=a.title, url=None, by='agent', keyword=None,
+    cmd_library(argparse.Namespace(action='set', so=a.so, status='Sẵn sàng đăng', title=a.title, url=None, by='agent', keyword=None,
                                    minutes=a.minutes, style=None, note=None))
 
 def cmd_style(a):
@@ -484,6 +511,7 @@ def cmd_new_video(a):
     json.dump({'auto_mode_choice': {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': 'user', 'note': 'auto ' + a.auto}},
               open(os.path.join(d, 'gates.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print(d)
+    _lib_hook(a.so, 'Chưa viết', create=False)
 
 def _repeat_ids(d, g, st):
     """Cổng lặp (vd part:*): từng phần đã có file mà chưa duyệt; chưa có phần nào thì trả lại mẫu part:*."""

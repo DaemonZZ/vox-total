@@ -17,6 +17,9 @@ Reply in the user's language. Work inside the video folder (`studio.py progress 
 4. Gates are saved per video (see the "Confirmation gates" section of skill `script`: types, `--by`, `--note`, `escalate_if`). Produce gates: **user**: `storyboard_approved` (approval of the table), `build_go` (the user's own "dựng đi"), `preview_approved`. **agent**: `voice_ready`, `assets_collected`, `music_ready`, `scenes_rendered`, `audio_mixed`, `final_rendered`. Check with `studio.py gate check <id> <gate>`; record with `gate approve <id> <gate> --by user|agent --note …`.
 5. Auto mode: `studio.py auto <id>`. Gates and who decides: see `gates.json` and the rules in skill `script` (agent gates in auto mode are decided silently, with a `--note`; escalate when an `escalate_if` condition holds).
 
+## Library status (after gates)
+Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final_rendered` raises the video's status in the channel library (Chưa viết → Đang viết kịch bản → Đã tạo kịch bản → Đã có voice → Đang dựng → Đã dựng → Sẵn sàng đăng → Đã đăng; "Tạm dừng" only by hand: `studio.py library set <id> --status "Tạm dừng"`). A new video is added as "Chưa viết". With a CSV library the tool writes it. With a Google Sheet library (`library_sheet`) the command prints a line starting `THƯ VIỆN:` with JSON: **apply it with the Google Sheets connector right away** (read the row by Mã in column B, write only the cells in `ghi`, add the row if missing, never move the status backwards), then read it back. The status words are the sheet's own dropdown values; do not invent others.
+
 ## Steps
 | # | Step | Output | Gate |
 |---|---|---|---|

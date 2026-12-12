@@ -16,6 +16,9 @@ Reply in the user's language. Everything channel-specific (voice, pronouns, bann
 3. Video folder from `studio.py progress <id>`; write artifacts into its `script/` folder using the names in `references/pipeline.md`.
 4. Keep a short running log in `<video>/NOTES.md` (date, decision, what is pending).
 
+## Library status (after gates)
+Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final_rendered` raises the video's status in the channel library (Chưa viết → Đang viết kịch bản → Đã tạo kịch bản → Đã có voice → Đang dựng → Đã dựng → Sẵn sàng đăng → Đã đăng; "Tạm dừng" only by hand: `studio.py library set <id> --status "Tạm dừng"`). A new video is added as "Chưa viết". With a CSV library the tool writes it. With a Google Sheet library (`library_sheet`) the command prints a line starting `THƯ VIỆN:` with JSON: **apply it with the Google Sheets connector right away** (read the row by Mã in column B, write only the cells in `ghi`, add the row if missing, never move the status backwards), then read it back. The status words are the sheet's own dropdown values; do not invent others.
+
 ## Confirmation gates (saved per video, two types)
 `gates.json` lists every gate with a **type**:
 - **user**: only the user decides (choose cluster, approve outline, lock script, …). Stop, ask, and after their explicit OK run `studio.py gate approve <id> <gate> --by user --note "<what they chose>"`.
