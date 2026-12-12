@@ -519,6 +519,8 @@ def cmd_init_tree(a):
     n = int(mine.split(' - ')[0]) if mine else (a.number or (max(nums) + 1 if nums else 1))
     chdir = os.path.join(root, mine or '%d - %s' % (n, c['channel']))
     made = []
+    if not any(x.startswith('%d.0 ' % n) for x in os.listdir(chdir) if os.path.isdir(os.path.join(chdir, x))) if os.path.isdir(chdir) else True:
+        os.makedirs(os.path.join(chdir, '%d.0 - Thông tin kênh' % n)); made.append('%d.0 - Thông tin kênh' % n)   # logo, mô tả kênh, ảnh bìa; bỏ qua nếu kênh đã có thư mục N.0
     for t in TREE:
         d = os.path.join(chdir, t.format(n=n, k=c['channel']))
         if not os.path.isdir(d): os.makedirs(d); made.append(os.path.basename(d))
