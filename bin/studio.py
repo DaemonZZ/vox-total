@@ -22,7 +22,40 @@ def _migrate(r):
     if r.get('channel'): return {'version': 2, 'active': r['channel'], 'channels': {r['channel']: r}}
     return {'version': 2, 'active': '', 'channels': {}}
 
-def _cur(r): return FORCE[0] or os.environ.get('VOX_CHANNEL') or r.get('active')
+# Kênh của từng session: đọc lại MỖI LẦN chạy lệnh theo thứ tự --channel > VOX_CHANNEL > gắn kênh của session (khóa theo CLAUDE_CODE_SESSION_ID) > kênh chung của máy.
+import re
+
+def _sid(): return re.sub(r'[^A-Za-z0-9_-]', '', os.environ.get('CLAUDE_CODE_SESSION_ID', ''))
+
+def _pin_file(): return os.path.join(H, 'sessions', _sid() + '.json')
+
+def _pin_get(r):
+    if not _sid(): return None
+    try: n = json.load(open(_pin_file(), encoding='utf-8')).get('channel')
+    except Exception: return None
+    return n if n in r.get('channels', {}) else None
+
+def _pin_set(name):
+    if not _sid(): return False
+    d = os.path.join(H, 'sessions'); os.makedirs(d, exist_ok=True)
+    json.dump({'channel': name, 'at': datetime.datetime.now().isoformat(timespec='seconds')}, open(_pin_file(), 'w', encoding='utf-8'), ensure_ascii=False)
+    import time   # dọn file gắn kênh của session cũ (>30 ngày)
+    for f in os.listdir(d):
+        fp = os.path.join(d, f)
+        if time.time() - os.path.getmtime(fp) > 30 * 86400:
+            try: os.remove(fp)
+            except OSError: pass
+    return True
+
+def _session_channel(r):
+    """(tên kênh, nguồn): env | session | chung."""
+    e = os.environ.get('VOX_CHANNEL')
+    if e: return e, 'env'
+    p = _pin_get(r)
+    if p: return p, 'session'
+    return r.get('active'), 'chung'
+
+def _cur(r): return FORCE[0] or _session_channel(r)[0]
 
 def load():
     r = _migrate(_raw()); n = _cur(r)
@@ -39,7 +72,7 @@ def save(c, make_active=False):
     os.makedirs(H, exist_ok=True); json.dump(out, open(CFG, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 
 def _channel_of_video(so):
-    r = _migrate(_raw()); act = r.get('active')
+    r = _migrate(_raw()); act = _session_channel(r)[0]
     cands = [n for n, cfg in r['channels'].items() if os.path.isdir(os.path.join(work_root(cfg), n, so))]
     if not cands: return None
     if act in cands or len(cands) == 1: return act if act in cands else cands[0]
@@ -53,7 +86,11 @@ def cmd_channels(a):
 def cmd_use(a):
     r = _migrate(_raw())
     if a.name not in r['channels']: sys.exit('không có kênh "%s" (xem: studio.py channels)' % a.name)
-    FORCE[0] = a.name; save(r['channels'][a.name], make_active=True); print('đang dùng kênh', a.name)
+    FORCE[0] = a.name
+    if getattr(a, 'glob', False) or not _sid():
+        save(r['channels'][a.name], make_active=True); print('đang dùng kênh %s (chung cho cả máy)' % a.name)
+    else:
+        _pin_set(a.name); print('session này dùng kênh %s (các session khác không đổi; thêm --global nếu muốn đổi kênh chung của máy)' % a.name)
 
 def cmd_add_channel(a):
     r = _migrate(_raw())
@@ -66,7 +103,8 @@ def cmd_add_channel(a):
             if k in r['channels'][a.copy_from]: base[k] = r['channels'][a.copy_from][k]
     base['channel'] = a.name
     for k, v in DEFAULT.items(): base.setdefault(k, v)
-    FORCE[0] = a.name; save(base, make_active=True); print('đã thêm kênh', a.name, '(đang dùng); chạy tiếp setup cho kênh này')
+    FORCE[0] = a.name; save(base, make_active=not r.get('active')); _pin_set(a.name)
+    print('đã thêm kênh', a.name, '(session này đang dùng kênh đó); chạy tiếp setup cho kênh này')
 
 def work_root(c):
     return os.path.expanduser(c.get('work_dir') or '~/vox-total-work')
@@ -89,7 +127,8 @@ def cmd_status(a):
     c = load(); m = missing(c); r = _migrate(_raw()); others = [n for n in r['channels'] if n != c.get('channel')]
     keys = sorted(k.split('=')[0] for k in open(SEC).read().split() ) if os.path.exists(SEC) else []
     if a.brief:
-        print('vox-total: ' + ('chưa setup, chạy /vox-total:setup' if m else f'kênh "{c["channel"]}" sẵn sàng') + (' (kênh khác: %s)' % ', '.join(others) if others else '')); return
+        print('vox-total: ' + ('chưa setup, chạy /vox-total:setup' if m else f'kênh "{c["channel"]}" sẵn sàng') + (' (kênh khác: %s)' % ', '.join(others) if others else '')
+              + (' | session này chưa chọn kênh: chạy /vox-total:kenh' if others and _session_channel(r)[1] == 'chung' else '')); return
     print(json.dumps({'config': c, 'kenh_khac': others, 'thieu': m, 'khoa_da_luu': keys,
                       'ffmpeg': bool(shutil.which('ffmpeg'))}, ensure_ascii=False, indent=2))
 
@@ -111,10 +150,16 @@ def cmd_set_key(a):
     lines.append(f'{a.name}={v}'); open(SEC,'w').write('\n'.join(lines)+'\n'); os.chmod(SEC, 0o600)
     print('đã lưu khóa', a.name)
 
+def _style_dir(c):
+    """Thư mục văn phong của kênh: nơi cũ (storage_dir/<kênh>/style) nếu đã có, không thì <thư mục kênh>/style."""
+    legacy = os.path.join(os.path.expanduser(c['storage_dir']), c['channel'], 'style')
+    if os.path.exists(os.path.join(legacy, 'style.json')) or not c.get('channel_dir'): return legacy
+    return os.path.join(os.path.expanduser(c['channel_dir']), 'style')
+
 def cmd_style_path(a):
     c = load(); m = missing(c)
     if m: sys.exit('not set up, missing: ' + ', '.join(m))
-    d = os.path.join(c['storage_dir'], c['channel'], 'style')
+    d = _style_dir(c)
     os.makedirs(d, exist_ok=True)
     tpl = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'profile-template')
     for f in ('style.json', 'voice.md', 'notebook.md'):
@@ -200,7 +245,7 @@ def cmd_gate(a):
 def cmd_style_check(a):
     c = load(); m = missing(c)
     if m: sys.exit('not set up, missing: ' + ', '.join(m))
-    f = os.path.join(c['storage_dir'], c['channel'], 'style', 'style.json')
+    f = os.path.join(_style_dir(c), 'style.json')
     if not os.path.exists(f): cmd_style_path(a)
     s = json.load(open(f, encoding='utf-8'))
     if a.value in ('on', 'off'):
@@ -469,7 +514,8 @@ def cmd_init_tree(a):
         if not a.create: sys.exit('không có thư mục %s (thêm --create để tạo)' % root)
         os.makedirs(root)
     nums = [int(x.split(' - ')[0]) for x in os.listdir(root) if ' - ' in x and x.split(' - ')[0].isdigit()]
-    mine = next((x for x in os.listdir(root) if x.endswith(' - ' + c['channel']) and x.split(' - ')[0].isdigit()), None)
+    import unicodedata; nfc = lambda t: unicodedata.normalize('NFC', t)   # Drive đồng bộ có thể lưu tên dạng NFD
+    mine = next((x for x in os.listdir(root) if nfc(x).endswith(' - ' + nfc(c['channel'])) and x.split(' - ')[0].isdigit()), None)
     n = int(mine.split(' - ')[0]) if mine else (a.number or (max(nums) + 1 if nums else 1))
     chdir = os.path.join(root, mine or '%d - %s' % (n, c['channel']))
     made = []
@@ -521,6 +567,18 @@ def cmd_style(a):
         try: vs = json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8')).get('style')
         except Exception: pass
     cur = vs or c.get('style') or DEFAULT['style']
+    if a.action == 'choose':
+        # Bắt đầu dựng: luôn liệt kê lựa chọn; auto mode bật thì tự chọn mặc định của kênh (trừ khi video đã có phong cách riêng)
+        if not d: sys.exit('style choose cần --video <số>')
+        auto = _auto(d); default = c.get('style') or DEFAULT['style']
+        out = {'danh_sach': [dict(x, mac_dinh=(x['id'] == default)) for x in idx], 'mac_dinh_cua_kenh': default, 'auto_mode': auto}
+        if vs: out.update(trang_thai='đã chọn trước cho video này', dang_dung=vs)
+        elif auto:
+            f = os.path.join(d, 'VIDEO.json'); v = json.load(open(f, encoding='utf-8')); v['style'] = default
+            json.dump(v, open(f, 'w', encoding='utf-8'), indent=2)
+            out.update(trang_thai='auto mode: đã tự chọn phong cách mặc định, báo người dùng một dòng (đổi bằng style use <mã> --video)', dang_dung=default)
+        else: out.update(trang_thai='auto mode tắt: hiển thị danh sách và hỏi người dùng chọn (gợi ý mặc định), rồi style use <mã> --video', dang_dung=None)
+        print(json.dumps(out, ensure_ascii=False, indent=2)); return
     if a.action == 'use':
         if a.id not in [x['id'] for x in idx]: sys.exit('phong cách lạ: %s (xem: studio.py style list)' % a.id)
         if d:
@@ -628,10 +686,10 @@ def main():
     s = sp.add_parser('archive'); s.add_argument('so'); s.add_argument('--yes', action='store_true'); s.set_defaults(f=cmd_archive)
     s = sp.add_parser('restore'); s.add_argument('so'); s.set_defaults(f=cmd_restore)
     s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
-    s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.set_defaults(f=cmd_style)
+    s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show', 'choose']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.set_defaults(f=cmd_style)
     s = sp.add_parser('clone'); s.add_argument('so'); s.add_argument('mode', nargs='?', choices=['goc', 'sua']); s.set_defaults(f=cmd_clone)
     sp.add_parser('channels').set_defaults(f=cmd_channels)
-    s = sp.add_parser('use'); s.add_argument('name'); s.set_defaults(f=cmd_use)
+    s = sp.add_parser('use'); s.add_argument('name'); s.add_argument('--global', dest='glob', action='store_true'); s.set_defaults(f=cmd_use)
     s = sp.add_parser('add-channel'); s.add_argument('name'); s.add_argument('--from', dest='copy_from'); s.set_defaults(f=cmd_add_channel)
     sp.add_parser('find-drive').set_defaults(f=cmd_find_drive)
     s = sp.add_parser('init-tree'); s.add_argument('--root', required=True); s.add_argument('--storage', choices=['drive', 'local'], required=True); s.add_argument('--number', type=int); s.add_argument('--create', action='store_true'); s.add_argument('--library'); s.set_defaults(f=cmd_init_tree)
@@ -646,8 +704,15 @@ def main():
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)
     a = p.parse_args()
     if a.cmd not in ('use', 'add-channel', 'channels'):
-        if a.channel: FORCE[0] = a.channel
-        elif getattr(a, 'so', None) and a.cmd not in ('new-video', 'restore'): FORCE[0] = _channel_of_video(a.so)
-        if a.cmd == 'new-video': print('kênh: %s' % (FORCE[0] or load().get('channel') or '?'), file=sys.stderr)
+        r = _migrate(_raw()); name, src = _session_channel(r)
+        if a.channel: FORCE[0] = a.channel; src = 'tham số --channel'
+        elif getattr(a, 'so', None) and a.cmd not in ('new-video', 'restore'):
+            v = _channel_of_video(a.so)
+            if v: FORCE[0] = v; src = 'thư mục video'
+        if len(r['channels']) > 1:
+            # chọn lại ở MỖI lệnh; nhiều kênh mà session chưa gắn kênh thì việc ghi vào kênh chung rất dễ nhầm
+            guarded = a.cmd in ('new-video', 'set', 'init-tree', 'style-check') or (a.cmd == 'style' and a.action == 'use' and not a.video)
+            if guarded and src == 'chung': sys.exit('Có %d kênh (%s) mà session này chưa chọn kênh. Chạy: studio.py use "<kênh>" (chỉ đổi cho session này), hoặc thêm --channel "<kênh>".' % (len(r['channels']), ', '.join(r['channels'])))
+            print('[kênh: %s (%s)]' % (FORCE[0] or name, src), file=sys.stderr)
     a.f(a)
 main()

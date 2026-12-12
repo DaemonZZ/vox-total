@@ -1,6 +1,6 @@
 ---
 name: script
-description: Write a video script from an idea or a source video: keywords, clusters, outline, part-by-part drafting with an automatic style check, multi-round review, fact-check, final. Use for "write the script", "new video from this link", "script for topic X".
+description: Write a video script from an idea or a source video: keywords, clusters, outline, part-by-part drafting with an automatic style check, multi-round review, fact-check, final. Use for "write the script", "new video from this link", "script for topic X". Cũng dùng khi người dùng nói "viết kịch bản", "làm kịch bản", "clone video này", "kịch bản cho video 005".
 ---
 Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` (the link is created at session start).
 

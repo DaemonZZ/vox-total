@@ -1,6 +1,6 @@
 ---
 name: publish
-description: Deliver the finished video: copy final files to the channel's storage (Drive or local) without overwriting, verify byte equality, update the channel library, pack the source and clean the working folder. Use for "export", "deliver", "upload to Drive", "clean up", "archive video 003".
+description: Deliver the finished video: copy final files to the channel's storage (Drive or local) without overwriting, verify byte equality, update the channel library, pack the source and clean the working folder. Use for "export", "deliver", "upload to Drive", "clean up", "archive video 003". Cũng dùng khi người dùng nói "giao hàng", "xuất lên Drive", "dọn thư mục", "video 001 đã đăng".
 ---
 Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` (the link is created at session start).
 
@@ -8,6 +8,14 @@ Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` 
 # Publish (deliver and close out)
 
 Reply in the user's language. Two folders exist per video: the **working folder** (`work_dir`, local, heavy) and the **delivery folder** (`<storage_dir>/<channel>/<id>/`, Drive-synced or local). Nothing in the working folder is the only copy of a deliverable once this skill finishes.
+
+
+## Script gate (applies however this skill was started, with or without a slash command)
+Before anything else run `studio.py gate check <id> script_locked`.
+- Exit 0: continue.
+- Exit 1: do **not** do this stage. If `script/08_final.txt` exists, ask the user one question: is it the final, locked script? Only on their yes run `studio.py gate approve <id> script_locked --by user --external --note "user confirmed an existing script"` (`--external` skips the review and fact-check gates of skill `script`; it needs `08_final.txt`) and continue. If the user has the script elsewhere, ask for the file, copy it to `script/08_final.txt`, then ask the same confirmation. If there is no script at all, say a script is needed first and point to skill `script` (`/vox-total:kich-ban <id>`); stop.
+- No video folder yet: point to `/vox-total:new-video <id>`.
+Channel: every `studio.py` command re-reads the session's channel and prints `[kênh: X (nguồn)]`; if it refuses because the session has no channel chosen, run `studio.py use "<channel>"` after asking the user (see `/vox-total:kenh`).
 
 ## Gates (saved per video; types and auto-mode rules as in skill `script`)
 | Gate | Type | Meaning |

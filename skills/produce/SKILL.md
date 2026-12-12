@@ -1,6 +1,6 @@
 ---
 name: produce
-description: Produce the video from a locked script: voice, word timings, storyboard, assets, scenes, render, preview, final with logo. Default style is "lemo-hon-hop". Use for "make the video", "render", "build video 003".
+description: Produce the video from a locked script: voice, word timings, storyboard, assets, scenes, render, preview, final with logo. Default style is "lemo-hon-hop". Use for "make the video", "render", "build video 003". Cũng dùng khi người dùng nói "dựng video 001", "dựng đi", "render", "làm bản xem trước".
 ---
 Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` (the link is created at session start).
 
@@ -11,8 +11,8 @@ Reply in the user's language. Work inside the video folder (`studio.py progress 
 
 ## Before starting
 0. **Model for this stage:** `studio.py model build` prints it (default Sonnet `claude-sonnet-5-5`, set per channel with `studio.py set model_build=…`). If the session runs another model, switch with `set_session_model` (session id `self`; the app asks the user to approve). If refused or it cannot switch, tell the user to type `/model <id>` and continue after that.
-1. `studio.py gate check <id> script_locked` must pass (exit 0), else go back to skill `script`.
-2. `studio.py status` + `studio.py profile`: voice provider, image provider, animation provider, logo; style from `studio.py style show --video <id>` (per video, else channel default; list/choose with `/vox-total:phong-cach`; default `lemo-hon-hop`), music provider. Read `styles/<style>/STYLE.md` **fully** before step 3; it replaces steps 3, 5, 8 below.
+1. `studio.py gate check <id> script_locked` must pass (exit 0). If not: if `script/08_final.txt` exists ask the user whether it is the final script and only on their yes `gate approve <id> script_locked --by user --external --note "user confirmed an existing script"`; no script at all → go back to skill `script` (`/vox-total:kich-ban <id>`) and stop.
+2. `studio.py status` + `studio.py profile`: voice provider, image provider, animation provider, logo; style: run `studio.py style choose <id>` **before reading any STYLE.md**. It always lists the options with the channel default marked. Auto mode on: it picks the channel default by itself (say so in one line; the user can change it with `studio.py style use <code> --video <id>`). Auto mode off: show the list, recommend the default and ask (AskUserQuestion), then `style use <code> --video <id>`. Later reads: `studio.py style show --video <id>`. The channel default is set with `/vox-total:phong-cach` or in setup (built-in default `lemo-hon-hop`), music provider. Read `styles/<style>/STYLE.md` **fully** before step 3; it replaces steps 3, 5, 8 below.
 3. Read `references/rules.md` (hard rules) and the channel's `style/voice.md` for anything visual (host, mascot, colors).
 4. Gates are saved per video (see the "Confirmation gates" section of skill `script`: types, `--by`, `--note`, `escalate_if`). Produce gates: **user**: `storyboard_approved` (approval of the table), `build_go` (the user's own "dựng đi"), `preview_approved`. **agent**: `voice_ready`, `assets_collected`, `music_ready`, `scenes_rendered`, `audio_mixed`, `final_rendered`. Check with `studio.py gate check <id> <gate>`; record with `gate approve <id> <gate> --by user|agent --note …`.
 5. Auto mode: `studio.py auto <id>`. Gates and who decides: see `gates.json` and the rules in skill `script` (agent gates in auto mode are decided silently, with a `--note`; escalate when an `escalate_if` condition holds).

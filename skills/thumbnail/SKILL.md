@@ -1,12 +1,20 @@
 ---
 name: thumbnail
-description: Make the video's thumbnails by running the youtube-thumbnail:thumbnail process (3 reasoned options, wait for the user's pick, draw, 3 check gates), then deliver landscape 1280x720 and portrait 1080x1920, each with and without text. Also records the vox-total gates.
+description: Make the video's thumbnails by running the youtube-thumbnail:thumbnail process (3 reasoned options, wait for the user's pick, draw, 3 check gates), then deliver landscape 1280x720 and portrait 1080x1920, each with and without text. Also records the vox-total gates. Cũng dùng khi người dùng nói "làm thumbnail", "ảnh bìa", "thumbnail cho video 001".
 ---
 Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` (the link is created at session start).
 
 # Thumbnail (wrapper)
 
 Reply in the user's language. **The design process, rules and checks are those of the `youtube-thumbnail:thumbnail` skill**: invoke it with the Skill tool and follow it as written (3 options A/B/C with reasons, stop for the user's pick, draw, gates 2 and 3). This skill keeps no rules of its own, so the two cannot disagree. If that skill is not installed, tell the user to install the `youtube-thumbnail` plugin and stop.
+
+
+## Script gate (applies however this skill was started, with or without a slash command)
+Before anything else run `studio.py gate check <id> script_locked`.
+- Exit 0: continue.
+- Exit 1: do **not** do this stage. If `script/08_final.txt` exists, ask the user one question: is it the final, locked script? Only on their yes run `studio.py gate approve <id> script_locked --by user --external --note "user confirmed an existing script"` (`--external` skips the review and fact-check gates of skill `script`; it needs `08_final.txt`) and continue. If the user has the script elsewhere, ask for the file, copy it to `script/08_final.txt`, then ask the same confirmation. If there is no script at all, say a script is needed first and point to skill `script` (`/vox-total:kich-ban <id>`); stop.
+- No video folder yet: point to `/vox-total:new-video <id>`.
+Channel: every `studio.py` command re-reads the session's channel and prints `[kênh: X (nguồn)]`; if it refuses because the session has no channel chosen, run `studio.py use "<channel>"` after asking the user (see `/vox-total:kenh`).
 
 ## Model
 Run `studio.py model build` and switch with `set_session_model` if the session runs another model (as in skill `produce`).
