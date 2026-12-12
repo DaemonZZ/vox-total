@@ -29,6 +29,6 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 - Video đang làm nằm ở `work_dir` (local); thành phẩm nằm ở `storage_dir` (Drive hoặc local) do người dùng chọn lúc setup. Repo chỉ chứa mã, quy trình, phong cách, mẫu.
 
 ## Cấu trúc
-`commands/` lệnh · `skills/` 5 skill (script, produce, thumbnail, seo, publish) · `providers/` voice/ảnh/animation · `styles/` phong cách · `template/` engine dựng · `bin/studio.py` cấu hình · `hooks/`.
+`commands/` lệnh · `skills/` 5 skill (script, produce, thumbnail, seo, publish) · `providers/` voice/ảnh/animation · `styles/` phong cách · `library-template/` mẫu cột Sheet thư viện (chung mọi kênh, có cột Ưu tiên Cao/Vừa) · `template/` engine dựng · `bin/studio.py` cấu hình · `hooks/`.
 
 Trạng thái: v0.1 khung; nội dung quy trình chuyển dần từ vox-video.

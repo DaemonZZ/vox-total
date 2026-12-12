@@ -458,12 +458,25 @@ ALIAS = {'idea': 'Chưa viết', 'script': 'Đã tạo kịch bản', 'produced'
 GATE_STATUS = {'cluster_chosen': 'Đang viết kịch bản', 'script_locked': 'Đã tạo kịch bản', 'voice_ready': 'Đã có voice',
                'build_go': 'Đang dựng', 'final_rendered': 'Đã dựng'}
 
+PRIORITIES = ['Cao', 'Vừa']   # giống trường prio của kho chủ đề (cao | vua)
+def _norm_priority(x):
+    if not x: return None
+    k = {'cao': 'Cao', 'vua': 'Vừa', 'vừa': 'Vừa'}.get(str(x).strip().lower())
+    if not k: sys.exit('ưu tiên phải là một trong: %s' % PRIORITIES)
+    return k
+
+def cmd_library_template(a):
+    c = load(); t = json.load(open(os.path.join(ROOT, 'library-template', 'thu_vien.json'), encoding='utf-8'))
+    vd = os.path.basename(c.get('video_dir', '')).split(' - ')[0] if c.get('video_dir') else (c.get('channel_no', '') + '.2' if c.get('channel_no') else 'thư mục video')
+    t = json.loads(json.dumps(t, ensure_ascii=False).replace('{thu_muc_video}', vd or 'thư mục video'))
+    print(json.dumps(t, ensure_ascii=False, indent=2))
+
 def _norm_status(x):
     x = ALIAS.get(x, x)
     if x not in STATUSES: sys.exit('trạng thái phải là một trong: %s' % STATUSES)
     return x
-LIB_COLS = ['Số', 'Tiêu đề', 'Trạng thái', 'Từ khóa chính', 'Độ dài (phút)', 'Phong cách', 'Cập nhật', 'Link YouTube', 'Ghi chú']
-LIB_SAMPLE = ['000', '(mẫu) Tiêu đề video', 'Chưa viết', 'từ khóa chính', '15', 'lemo-hon-hop', '', '', 'Dòng mẫu, xóa hoặc ghi đè khi có video thật']
+LIB_COLS = ['Số', 'Tiêu đề', 'Trạng thái', 'Ưu tiên', 'Từ khóa chính', 'Độ dài (phút)', 'Phong cách', 'Cập nhật', 'Link YouTube', 'Ghi chú']
+LIB_SAMPLE = ['000', '(mẫu) Tiêu đề video', 'Chưa viết', '', 'từ khóa chính', '15', 'lemo-hon-hop', '', '', 'Dòng mẫu, xóa hoặc ghi đè khi có video thật']
 
 def _lib_path(c):
     if c.get('library_path'): return os.path.expanduser(c['library_path'])
@@ -491,16 +504,18 @@ def _lib_init(c):
 # Thư viện là Google Sheet có sẵn (library_sheet = ID): lệnh không ghi được Sheet, chỉ nói rõ dòng cần ghi để Claude ghi bằng công cụ Sheets.
 
 def _sheet_update(c, a):
+    pr = _norm_priority(getattr(a, 'priority', None))
     cols = {'Tên video': a.title, 'Trạng thái': a.status, 'Link video': a.url,
-            'Ghi chú': a.note, 'Chủ đề / ý tưởng': a.keyword}
+            'Ghi chú': a.note, 'Chủ đề / ý tưởng': a.keyword, 'Ưu tiên': pr}
     if a.minutes: cols['Thời lượng'] = '%s phút' % a.minutes
     if a.status == 'Đã đăng': cols['Ngày đăng'] = datetime.datetime.now().strftime('%d/%m/%Y')
     cols = {k: v for k, v in cols.items() if v}
     d = _dest(c, a.so); tag = lambda n: any(os.path.exists(os.path.join(d, x)) for x in n)
     if a.status == 'Sẵn sàng đăng':
         cols['Video output (%s)' % (c.get('channel_no', '') + '.2' if c.get('channel_no') else 'thư mục video')] = 'Đã có: %s_%s_1080p.mp4 + phụ đề + thumbnail + metadata (giao hàng %s)' % (a.so, _slug(c['channel']), datetime.datetime.now().strftime('%d/%m/%Y'))
-    return {'sheet': c['library_sheet'], 'tab': 'Thư viện', 'header_row': 4, 'ma_cot': 'B', 'ma_video': a.so,
-            'cach_lam': 'tìm dòng có cột Mã (B) = ma_video, không có thì thêm dòng cuối; chỉ ghi các cột trong "ghi"; không đụng cột khác',
+    return {'sheet': c['library_sheet'], 'tab': 'Thư viện', 'header_row': 4, 'ma_video': a.so,
+            'cach_lam': 'đọc hàng tiêu đề (hàng 4) rồi tìm cột THEO TÊN, không theo chữ cái; tìm dòng có cột "Mã" = ma_video (chữ 3 số), không có thì thêm dòng cuối; '
+                        'chỉ ghi các cột trong "ghi" (tên cột "Video output (…)" khớp theo tiền tố); không đụng cột khác. Mẫu cột: studio.py library-template',
             'ghi': cols}
 
 def _lib_hook(so, status, create=False):
@@ -510,6 +525,10 @@ def _lib_hook(so, status, create=False):
     ns = argparse.Namespace(action='set', so=so, status=status, title=None, url=None, by='agent', keyword=None, minutes=None, style=None, note=None)
     if c.get('library_sheet'):
         u = _sheet_update(c, ns); u['chi_nang_cap'] = 'đọc ô Trạng thái hiện tại; chỉ ghi nếu trạng thái mới đứng SAU trong thu_tu (không lùi, không đè "Tạm dừng" khi người dùng chưa bảo)'
+        extra = {'Đang viết kịch bản': ['Chủ đề / ý tưởng (cụm đã chọn)', 'Ưu tiên (Cao | Vừa, lấy từ kho chủ đề; bỏ qua nếu chủ đề không đến từ kho)'],
+                 'Đã tạo kịch bản': ['Kịch bản (link Doc kịch bản)', 'Tài liệu nghiên cứu (link kiểm chứng)', 'Nguồn tham khảo (danh sách nguồn chính)'],
+                 'Đã có voice': ['Thời lượng (độ dài voice, dạng mm:ss)'], 'Đã dựng': ['Thời lượng (độ dài video cuối)']}.get(status)
+        if extra: u['ghi_them_neu_da_co_du_lieu'] = extra
         u['thu_tu'] = STATUSES[:-1]; u['neu_chua_co_dong'] = 'thêm dòng cuối: Thứ tự = số lớn nhất + 1, Mã = ma_video'
         print('THƯ VIỆN: ' + json.dumps(u, ensure_ascii=False)); return
     f = _lib_path(c)
@@ -540,7 +559,7 @@ def cmd_library(a):
         r = next((r for r in rows if r['Số'] == a.so), None)
         if r is None: r = {'Số': a.so, 'Phong cách': c.get('style', '')}; rows.append(r)
         for col, v in (('Trạng thái', a.status), ('Tiêu đề', a.title), ('Link YouTube', a.url), ('Từ khóa chính', a.keyword),
-                       ('Độ dài (phút)', a.minutes), ('Phong cách', a.style), ('Ghi chú', a.note)):
+                       ('Độ dài (phút)', a.minutes), ('Phong cách', a.style), ('Ghi chú', a.note), ('Ưu tiên', _norm_priority(getattr(a, 'priority', None)))):
             if v: r[col] = v
         r['Cập nhật'] = datetime.datetime.now().strftime('%Y-%m-%d')
         rows.sort(key=lambda r: r['Số']); _lib_write(f, rows)
@@ -814,7 +833,8 @@ def main():
     s = sp.add_parser('export'); s.add_argument('so'); s.set_defaults(f=cmd_export)
     s = sp.add_parser('archive'); s.add_argument('so'); s.add_argument('--yes', action='store_true'); s.set_defaults(f=cmd_archive)
     s = sp.add_parser('restore'); s.add_argument('so'); s.set_defaults(f=cmd_restore)
-    s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
+    s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--priority'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
+    sp.add_parser('library-template').set_defaults(f=cmd_library_template)
     s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show', 'choose', 'add', 'remove']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.add_argument('--name'); s.add_argument('--fits'); s.add_argument('--from', dest='src'); s.set_defaults(f=cmd_style)
     s = sp.add_parser('clone'); s.add_argument('so'); s.add_argument('mode', nargs='?', choices=['goc', 'sua']); s.set_defaults(f=cmd_clone)
     sp.add_parser('channels').set_defaults(f=cmd_channels)

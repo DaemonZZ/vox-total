@@ -1,0 +1,30 @@
+{
+  "ten_tab": "Thư viện",
+  "hang_nhom": 3,
+  "hang_tieu_de": 4,
+  "du_lieu_tu_hang": 5,
+  "cot_dong_bang": 5,
+  "nhom": [
+    {"ten": "VIDEO", "cot": ["Thứ tự", "Mã", "Tên video", "Thư mục", "Ưu tiên"]},
+    {"ten": "Ý TƯỞNG & NGUỒN", "cot": ["Chủ đề / ý tưởng", "Tài liệu nghiên cứu", "Nguồn tham khảo"]},
+    {"ten": "KỊCH BẢN & ÂM THANH", "cot": ["Kịch bản", "Voice over", "Metadata", "Thời lượng"]},
+    {"ten": "ĐĂNG & THEO DÕI", "cot": ["Thumbnail", "Trạng thái", "Video output ({thu_muc_video})", "Ngày đăng", "Link video", "Ghi chú"]}
+  ],
+  "uu_tien": {
+    "cot": "Ưu tiên",
+    "muc": ["Cao", "Vừa"],
+    "mau": {"Cao": {"nen": [0.98, 0.8, 0.8], "chu": [0.65, 0.1, 0.1]}, "Vừa": {"nen": [1, 0.95, 0.78], "chu": [0.55, 0.4, 0.0]}},
+    "ghi_chu": "Lấy từ trường prio của kho chủ đề (cao | vua); để trống nếu chủ đề không đến từ kho."
+  },
+  "trang_thai": {
+    "cot": "Trạng thái",
+    "muc": ["Chưa viết", "Đang viết kịch bản", "Đã tạo kịch bản", "Đã có voice", "Đang dựng", "Đã dựng", "Sẵn sàng đăng", "Đã đăng", "Tạm dừng"],
+    "chi_nguoi_dung_ghi": ["Đã đăng"]
+  },
+  "quy_tac": [
+    "Tìm cột theo TÊN ở hàng tiêu đề, không theo chữ cái cột: kênh cũ có thể có cột phụ ở cuối.",
+    "Mã là chữ 3 số (001, 014), ghi dạng văn bản; Thứ tự là số thứ tự dòng.",
+    "Tên cột 'Video output (…)' đổi theo thư mục video của kênh; khớp theo tiền tố 'Video output'.",
+    "Cột phụ riêng của kênh đặt SAU Ghi chú, không chèn vào giữa."
+  ]
+}
