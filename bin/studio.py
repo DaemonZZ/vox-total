@@ -614,8 +614,82 @@ def cmd_finish(a):
     cmd_library(argparse.Namespace(action='set', so=a.so, status='Sẵn sàng đăng', title=a.title, url=None, by='agent', keyword=None,
                                    minutes=a.minutes, style=None, note=None))
 
+USER_STYLES = os.path.join(H, 'styles')  # phong cách do người dùng thêm: nằm ngoài plugin nên không mất khi cập nhật
+
+STYLE_TEMPLATE = """# Style: {name} (`{id}`)
+
+{fits}
+
+**Fits:** {fits}
+
+## Hình ảnh
+- Nền, chất liệu, bảng màu, font:
+- Loại cảnh (5-20 s), cách chuyển cảnh, chuyển động camera:
+- Nhân vật / linh vật (nếu có):
+
+## Công cụ dựng
+- Engine render (mặc định: engine kèm theo `template/render`; ghi rõ nếu khác):
+- Mẫu cảnh / tài nguyên dùng lại (đường dẫn):
+
+## Quy trình (thay bước 3, 5, 8 của skill `produce`)
+3. Storyboard: định dạng bảng cảnh, mỗi cảnh cần những trường nào:
+5. Tài nguyên: tìm / vẽ gì, nguồn nào, ghi `credits.csv` ra sao:
+8. Trộn âm thanh: nhạc nền, mức ducking:
+
+## Không làm
+-
+"""
+
+def _style_index():
+    idx = json.load(open(os.path.join(ROOT, 'styles', 'index.json'), encoding='utf-8'))
+    for x in idx: x['nguon'] = 'có sẵn'
+    f = os.path.join(USER_STYLES, 'index.json')
+    if os.path.exists(f):
+        try:
+            mine = [dict(x, nguon='tự thêm') for x in json.load(open(f, encoding='utf-8')) if x.get('id') not in [y['id'] for y in idx]]
+            idx += mine
+        except Exception: pass
+    return idx
+
+def _style_file(sid):
+    u = os.path.join(USER_STYLES, sid, 'STYLE.md')
+    return u if os.path.exists(u) else os.path.join(ROOT, 'styles', sid, 'STYLE.md')
+
+def _style_add(a):
+    import re, shutil
+    sid = (a.id or '').strip()
+    if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', sid): sys.exit('mã phong cách chỉ gồm chữ thường không dấu, số, dấu gạch ngang (ví dụ: bang-den-2d)')
+    if sid in [x['id'] for x in _style_index()]: sys.exit('mã đã có: %s (xem: studio.py style list)' % sid)
+    name = a.name or sid; fits = a.fits or 'điền vào: loại video hợp với phong cách này'
+    d = os.path.join(USER_STYLES, sid); os.makedirs(d)
+    if a.src:
+        src = a.src if os.path.isfile(a.src) else _style_file(a.src)
+        if not os.path.isfile(src): shutil.rmtree(d); sys.exit('không thấy file / phong cách nguồn: %s' % a.src)
+        shutil.copyfile(src, os.path.join(d, 'STYLE.md')); how = 'sao từ %s' % a.src
+    else:
+        open(os.path.join(d, 'STYLE.md'), 'w', encoding='utf-8').write(STYLE_TEMPLATE.format(id=sid, name=name, fits=fits)); how = 'từ mẫu trống'
+    f = os.path.join(USER_STYLES, 'index.json')
+    mine = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else []
+    mine.append({'id': sid, 'name': name, 'fits': fits})
+    json.dump(mine, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    print(json.dumps({'da_them': sid, 'cach_tao': how, 'file_huong_dan': os.path.join(d, 'STYLE.md'),
+                      'viec_tiep': 'mở STYLE.md điền cách dựng (skill produce đọc file này đầy đủ), rồi chọn bằng: studio.py style use %s [--video <số>]' % sid},
+                     ensure_ascii=False, indent=2))
+
+def _style_remove(a):
+    import shutil
+    f = os.path.join(USER_STYLES, 'index.json')
+    mine = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else []
+    if a.id not in [x['id'] for x in mine]: sys.exit('chỉ xóa được phong cách tự thêm; %s không phải' % a.id)
+    if (load().get('style') or DEFAULT['style']) == a.id: sys.exit('đang là phong cách mặc định của kênh; đổi sang cái khác trước (style use <mã>)')
+    shutil.rmtree(os.path.join(USER_STYLES, a.id), ignore_errors=True)
+    json.dump([x for x in mine if x['id'] != a.id], open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    print('đã xóa phong cách %s (video nào đang ghi mã này sẽ phải chọn lại)' % a.id)
+
 def cmd_style(a):
-    idx = json.load(open(os.path.join(ROOT, 'styles', 'index.json'), encoding='utf-8')); c = load()
+    if a.action == 'add': return _style_add(a)
+    if a.action == 'remove': return _style_remove(a)
+    idx = _style_index(); c = load()
     d = _vdir(a.video) if a.video else None
     vs = None
     if d:
@@ -642,7 +716,7 @@ def cmd_style(a):
         else: c['style'] = a.id; save(c)
         cur = a.id
     out = {'dang_dung': cur, 'pham_vi': 'video %s' % a.video if d else 'mặc định của kênh',
-           'huong_dan': os.path.join(ROOT, 'styles', cur, 'STYLE.md')}
+           'huong_dan': _style_file(cur)}
     if a.action == 'list': out['danh_sach'] = [dict(x, dang_dung=(x['id'] == cur)) for x in idx]
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
@@ -741,7 +815,7 @@ def main():
     s = sp.add_parser('archive'); s.add_argument('so'); s.add_argument('--yes', action='store_true'); s.set_defaults(f=cmd_archive)
     s = sp.add_parser('restore'); s.add_argument('so'); s.set_defaults(f=cmd_restore)
     s = sp.add_parser('library'); s.add_argument('action', choices=['list', 'set', 'init']); s.add_argument('so', nargs='?'); s.add_argument('--status'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--keyword'); s.add_argument('--minutes'); s.add_argument('--style'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent'); s.set_defaults(f=cmd_library)
-    s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show', 'choose']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.set_defaults(f=cmd_style)
+    s = sp.add_parser('style'); s.add_argument('action', choices=['list', 'use', 'show', 'choose', 'add', 'remove']); s.add_argument('id', nargs='?'); s.add_argument('--video'); s.add_argument('--name'); s.add_argument('--fits'); s.add_argument('--from', dest='src'); s.set_defaults(f=cmd_style)
     s = sp.add_parser('clone'); s.add_argument('so'); s.add_argument('mode', nargs='?', choices=['goc', 'sua']); s.set_defaults(f=cmd_clone)
     sp.add_parser('channels').set_defaults(f=cmd_channels)
     s = sp.add_parser('use'); s.add_argument('name'); s.add_argument('--global', dest='glob', action='store_true'); s.set_defaults(f=cmd_use)
