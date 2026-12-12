@@ -150,6 +150,59 @@ def cmd_set_key(a):
     lines.append(f'{a.name}={v}'); open(SEC,'w').write('\n'.join(lines)+'\n'); os.chmod(SEC, 0o600)
     print('đã lưu khóa', a.name)
 
+def _resolve_ref(c, r):
+    """Đường dẫn tài liệu văn phong: {kênh} = thư mục kênh, {workspace} = thư mục chứa các kênh; nhờ vậy đổi máy không hỏng."""
+    ch = os.path.expanduser(c.get('channel_dir') or ''); ws = os.path.dirname(ch) if ch else ''
+    return os.path.expanduser(r.replace('{kênh}', ch).replace('{workspace}', ws))
+
+def _portable_ref(c, path):
+    ch = os.path.expanduser(c.get('channel_dir') or ''); ws = os.path.dirname(ch) if ch else ''
+    p = os.path.realpath(os.path.expanduser(path)); chr_, wsr = os.path.realpath(ch) if ch else '', os.path.realpath(ws) if ws else ''
+    if chr_ and p.startswith(chr_ + os.sep): return '{kênh}' + p[len(chr_):]
+    if wsr and p.startswith(wsr + os.sep): return '{workspace}' + p[len(wsr):]
+    return path
+
+def _style_json(c):
+    f = os.path.join(_style_dir(c), 'style.json')
+    if not os.path.exists(f): cmd_style_path(argparse.Namespace())
+    return f, json.load(open(f, encoding='utf-8'))
+
+def cmd_style_ref(a):
+    c = load(); f, s = _style_json(c); refs = s.setdefault('style_refs', [])
+    if a.action == 'add':
+        if not a.path: sys.exit('thiếu đường dẫn')
+        p = os.path.expanduser(a.path)
+        if not os.path.exists(p): sys.exit('không có file/thư mục: %s' % p)
+        r = _portable_ref(c, p)
+        if r not in refs: refs.append(r)
+        s['style_handbook'] = True
+    elif a.action == 'new':
+        d = _style_dir(c); t = os.path.join(d, 'so_tay_van_phong.md')
+        if not os.path.exists(t): shutil.copy(os.path.join(ROOT, 'profile-template', 'so_tay_van_phong.md'), t)
+        r = _portable_ref(c, t)
+        if r not in refs: refs.append(r)
+        s['style_handbook'] = True
+    elif a.action == 'shared':
+        # thư mục văn phong dùng chung của cả Workspace: mọi file .md trong đó được nối vào kênh; a.path (nếu có) là file chép vào (không ghi đè)
+        ch = os.path.expanduser(c.get('channel_dir') or '')
+        if not ch: sys.exit('kênh chưa có channel_dir: chạy init-tree trước')
+        d = os.path.join(os.path.dirname(ch), 'Văn phong chung'); os.makedirs(d, exist_ok=True)
+        if a.path:
+            src = os.path.expanduser(a.path); dst = os.path.join(d, os.path.basename(src))
+            if os.path.exists(src) and not os.path.exists(dst): shutil.copy(src, dst)
+        for x in sorted(os.listdir(d)):
+            if x.endswith('.md'):
+                r = _portable_ref(c, os.path.join(d, x))
+                if r not in refs: refs.append(r)
+        s['style_handbook'] = True
+    elif a.action == 'off': s['style_handbook'] = False
+    elif a.action == 'on': s['style_handbook'] = True
+    elif a.action == 'portable':
+        s['style_refs'] = [_portable_ref(c, _resolve_ref(c, r)) if os.path.exists(_resolve_ref(c, r)) else r for r in refs]
+    json.dump(s, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    on = s.get('style_handbook', True)
+    print(json.dumps({'so_tay_van_phong': 'bật' if on else 'tắt', 'tai_lieu': [{'ghi': r, 'duong_dan': _resolve_ref(c, r), 'co': os.path.exists(_resolve_ref(c, r))} for r in s['style_refs']]}, ensure_ascii=False, indent=2))
+
 def _style_dir(c):
     """Thư mục văn phong của kênh: nơi cũ (storage_dir/<kênh>/style) nếu đã có, không thì <thư mục kênh>/style."""
     legacy = os.path.join(os.path.expanduser(c['storage_dir']), c['channel'], 'style')
@@ -174,10 +227,10 @@ def cmd_style_path(a):
         print('style.json: thêm khóa mới ' + ', '.join(add), file=sys.stderr)
     # cảnh báo khi văn phong kênh chưa có ở đâu cả
     blank = open(os.path.join(d, 'voice.md'), encoding='utf-8').read().strip() == open(os.path.join(tpl, 'voice.md'), encoding='utf-8').read().strip()
-    refs = [os.path.expanduser(r) for r in s.get('style_refs', [])]
+    refs = [_resolve_ref(c, r) for r in s.get('style_refs', [])] if s.get('style_handbook', True) else []
     gone = [r for r in refs if not os.path.exists(r)]
-    if gone: print('CẢNH BÁO: style_refs trỏ tới file không có: ' + ', '.join(gone), file=sys.stderr)
-    if blank and not [r for r in refs if os.path.exists(r)]:
+    if gone and s.get('style_handbook', True): print('CẢNH BÁO: style_refs trỏ tới file không có: ' + ', '.join(gone), file=sys.stderr)
+    if s.get('style_handbook', True) and blank and not [r for r in refs if os.path.exists(r)]:
         print('CẢNH BÁO: voice.md vẫn là mẫu trống và style_refs rỗng: kênh chưa có văn phong. Hỏi người dùng văn phong nằm ở đâu (ghi vào style_refs) hoặc điền voice.md trước khi viết.', file=sys.stderr)
     print(d)
 
@@ -693,6 +746,7 @@ def main():
     sp.add_parser('channels').set_defaults(f=cmd_channels)
     s = sp.add_parser('use'); s.add_argument('name'); s.add_argument('--global', dest='glob', action='store_true'); s.set_defaults(f=cmd_use)
     s = sp.add_parser('add-channel'); s.add_argument('name'); s.add_argument('--from', dest='copy_from'); s.set_defaults(f=cmd_add_channel)
+    s = sp.add_parser('style-ref'); s.add_argument('action', choices=['list', 'add', 'new', 'shared', 'off', 'on', 'portable']); s.add_argument('path', nargs='?'); s.set_defaults(f=cmd_style_ref)
     sp.add_parser('find-drive').set_defaults(f=cmd_find_drive)
     s = sp.add_parser('init-tree'); s.add_argument('--root', required=True); s.add_argument('--storage', choices=['drive', 'local'], required=True); s.add_argument('--number', type=int); s.add_argument('--create', action='store_true'); s.add_argument('--library'); s.set_defaults(f=cmd_init_tree)
     s = sp.add_parser('model'); s.add_argument('stage', choices=['script', 'build']); s.set_defaults(f=cmd_model)
