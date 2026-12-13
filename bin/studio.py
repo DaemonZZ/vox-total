@@ -356,7 +356,7 @@ def cmd_image(a):
     pf = a.prompt_file if os.path.isabs(a.prompt_file) else os.path.join(d, a.prompt_file)
     out = a.out if os.path.isabs(a.out) else os.path.join(d, a.out)
     os.makedirs(out, exist_ok=True)
-    req = {'prompt': open(pf, encoding='utf-8').read(), 'out_dir': out, 'count': a.count, 'size': a.size}
+    req = {'prompt': open(pf, encoding='utf-8').read(), 'out_dir': out, 'count': a.count, 'size': a.size, 'auto': bool(_auto(d))}
     print(json.dumps(_provider('image', prov).generate(req, c), ensure_ascii=False))
 
 def cmd_install_env(a):
