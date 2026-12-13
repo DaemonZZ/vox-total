@@ -26,7 +26,7 @@ Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final
 - **Auto mode is chosen per video**, asked once by `/vox-total:new-video` and saved in `VIDEO.json` (`studio.py auto <id>` shows it, `auto <id> on|off` changes it, e.g. when the user says "stop asking" or "ask me again"). **On**: do not ask the user about agent gates; decide, record with `--note`, keep going. Still ask at user gates, and at agent gates only when an `escalate_if` condition holds. **Off**: every gate needs the user; the tool refuses `--by agent`. If the choice was never made, the tool refuses `approve` until you ask.
 - Before a step that depends on a gate: `studio.py gate check <id> <gate>` (exit 1 = not approved: decide or ask per type). `studio.py progress <id>` shows `cho_nguoi_dung_xac_nhan` and `agent_tu_quyet`. List: `gate list`; reopen: `gate reset`. A resumed session reads saved gates instead of asking again.
 - Auto mode on: report the agent decisions in one short list when you reach the next user gate or the end of the stage (what, why), so the user can reopen any of them with `gate reset`.
-- Gates in this skill: `auto_mode_choice`(user, answered at new-video), `cluster_chosen`(user), `outline_approved`(user), `part:N`(agent), `review_decision`(agent), `factcheck_passed`(agent), `script_locked`(user).
+- Gates in this skill: `auto_mode_choice`(user, answered at new-video), `cluster_chosen`(user), `outline_approved`(user; auto mode on: agent, escalates per `gates.json`), `part:N`(agent), `review_decision`(agent), `factcheck_passed`(agent), `script_locked`(user).
 
 ## Style check toggle (per channel)
 `studio.py style-check` prints `on`/`off`; `style-check on|off` changes it (asked once in `/vox-total:setup`, gate `style_check_choice`). When off, skip the checker in step 5 and 8 and say so in the part report; voice rules in `voice.md` still apply.
@@ -45,7 +45,7 @@ Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final
 | 1 | Keywords (before clusters): 150–200 terms from autocomplete, top results, trend data | `01_keywords.md` | |
 | 2 | Clusters | `02_clusters.md` | [User] choose |
 | 3 | Style analysis: what to learn from the source or from top videos (structure, not sentences) | `03_style_analysis.md` | |
-| 4 | Outline: lens, refrain, seeds planted/paid off, tone map, syllable budget, open questions | `04_outline.md` | [User] approve outline + answer questions |
+| 4 | Outline: lens, refrain, seeds planted/paid off, tone map, syllable budget, open questions | `04_outline.md` | [User; auto on: agent] approve outline + answer questions |
 | 5 | Draft part by part (`p0.txt`…), run the checker after each | `pN.txt` | agent gate `part:N` (escalates per `gates.json`) |
 | 6 | Merge + expert review rounds (score, concrete fixes), last round by an independent reviewer | `05_merged_v1.txt`, `06_review_vN.md`, `06_review_independent.md` | agent gate `review_decision` |
 | 7 | Fact-check every number, case, law; record sources and legal status | `09_factcheck.md` | |
@@ -71,3 +71,6 @@ Append an entry to `notebook.md` (jokes invented, phrases used, user feedback, "
 
 ## When a web or data provider fails
 If a search/scrape provider runs out of credits or errors (e.g. Firecrawl), switch to the built-in web search/fetch and say so in the step's file; never skip the check or treat an unanswered lookup as verified.
+
+## Auto mode: không dừng giữa các bước (chạy liền)
+Khi `studio.py auto <id>` ra `on`: làm xong bước/giai đoạn này thì **tự làm bước kế tiếp ngay**, không dừng để báo "xong rồi, làm tiếp không?", không hỏi "tiếp theo làm gì". Chuỗi giai đoạn: kịch bản (`script`) → dựng (`produce`) → thumbnail → SEO → giao hàng (`publish`); `/vox-total:continue` cho biết bước kế tiếp. Chỉ dừng ở: cổng loại người dùng còn lại (`cluster_chosen`, `script_locked`, `storyboard_approved`, `preview_approved`, `thumb_concept`, `thumb_approved`, `seo_title`), điều kiện `escalate_if` của cổng agent, hoặc lỗi chặn thật (Chrome không kết nối, hết hạn mức, CAPTCHA). Báo các quyết định agent gộp một lần ở lần dừng kế tiếp. Auto tắt: dừng và hỏi như thường.

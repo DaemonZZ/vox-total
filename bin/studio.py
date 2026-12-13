@@ -262,6 +262,10 @@ def _auto(d):
 def _gate(gid):
     return next(g for g in _gates() if g['id'] == gid or (g['id'].endswith('*') and gid.startswith(g['id'][:-1])))
 
+def _etype(g, auto):
+    """Loại cổng thực tế: khi auto bật, cổng có auto_type thì agent tự quyết (có điều kiện escalate_if)."""
+    return g.get('auto_type') if auto and g.get('auto_type') else g['type']
+
 def _known(gid):
     return any(g['id'] == gid or (g['id'].endswith('*') and gid.startswith(g['id'][:-1])) for g in _gates())
 
@@ -295,8 +299,8 @@ def cmd_gate(a):
         auto = _auto(d)
         if auto is None: sys.exit('auto mode not chosen for this video: ask the user, then run: studio.py auto <id> on|off')
         strict = not auto
-        if a.by == 'agent' and (g['type'] == 'user' or strict):
-            sys.exit('this gate needs the user (type=%s, auto mode %s): ask them, then approve --by user' % (g['type'], 'off' if strict else 'on'))
+        if a.by == 'agent' and (_etype(g, auto) == 'user' or strict):
+            sys.exit('this gate needs the user (type=%s, auto mode %s): ask them, then approve --by user' % (_etype(g, auto), 'off' if strict else 'on'))
         if a.by == 'agent' and not a.note: sys.exit('agent decisions need --note with the reason')
         if a.external:
             if a.gate != 'script_locked': sys.exit('--external chỉ dùng cho script_locked (kịch bản có sẵn, không đi qua quy trình kịch bản)')
@@ -906,8 +910,8 @@ def cmd_progress(a):
             if g['id'] not in st: todo.append((g['id'], g))
             continue
         todo += [(i, g) for i in _repeat_ids(d, g, st)]
-    pend = [i for i, g in todo if g['type'] == 'user' or strict]
-    auto = [i for i, g in todo if g['type'] == 'agent' and not strict]
+    pend = [i for i, g in todo if _etype(g, _auto(d)) == 'user' or strict]
+    auto = [i for i, g in todo if _etype(g, _auto(d)) == 'agent' and not strict]
     print(json.dumps({'thu_muc': d, 'buoc_tiep': nxt, 'auto_mode': _auto(d), 'cho_nguoi_dung_xac_nhan': pend, 'agent_tu_quyet': auto, 'xong': done, 'co_file_nhung_chua_chot': wait}, ensure_ascii=False))
 
 def main():

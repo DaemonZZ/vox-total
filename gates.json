@@ -36,7 +36,9 @@
       ],
       "after": [
         "cluster_chosen"
-      ]
+      ],
+      "auto_type": "agent",
+      "escalate_if": "dàn ý vượt ngân sách âm tiết quá 15%; còn câu hỏi mở Q chưa có đáp án từ tài liệu/nguồn; đổi lăng kính hoặc điệp khúc so với cụm đã chọn; chạm chủ đề nhạy cảm hoặc nhân vật thật chưa rõ trạng thái pháp lý"
     },
     {
       "id": "part:*",
@@ -112,7 +114,9 @@
       "after": [
         "storyboard_approved"
       ],
-      "label": "Người dùng nhắn \"dựng đi\" (câu chốt riêng, sau khi duyệt storyboard) trước khi render cả đợt. Không suy ra từ \"ok\" hay từ việc duyệt storyboard"
+      "label": "Người dùng nhắn \"dựng đi\" (câu chốt riêng, sau khi duyệt storyboard) trước khi render cả đợt. Không suy ra từ \"ok\" hay từ việc duyệt storyboard",
+      "auto_type": "agent",
+      "escalate_if": "storyboard vừa bị người dùng yêu cầu sửa lớn và chưa duyệt lại"
     },
     {
       "id": "assets_collected",
@@ -223,7 +227,9 @@
       "id": "publish_ok",
       "skill": "publish",
       "type": "user",
-      "label": "Đồng ý dọn thư mục làm việc"
+      "label": "Đồng ý dọn thư mục làm việc",
+      "auto_type": "agent",
+      "escalate_if": "export_verified chưa duyệt, hoặc bản chạy thử (archive không --yes) cho thấy thư mục làm việc có file không nằm trong gói nguồn mà cũng chưa có trong thư mục giao hàng"
     }
   ]
 }
