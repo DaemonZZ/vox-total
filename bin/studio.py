@@ -666,7 +666,7 @@ def cmd_finish(a):
         if e.code not in (0, None): print(buf.getvalue()); sys.exit(e.code)
     res = json.loads(buf.getvalue()); print(buf.getvalue())
     n = len(res['files'])
-    cmd_gate(argparse.Namespace(action='approve', so=a.so, gate='export_verified', by='agent', note='%d file khớp byte (all_match true)' % n))
+    cmd_gate(argparse.Namespace(action='approve', so=a.so, gate='export_verified', by='agent', note='%d file khớp byte (all_match true)' % n, external=False))
     cmd_library(argparse.Namespace(action='set', so=a.so, status='Sẵn sàng đăng', title=a.title, url=None, by='agent', keyword=None,
                                    minutes=a.minutes, style=None, note=None))
 
