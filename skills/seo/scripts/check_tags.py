@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check a tag list against YouTube limits.
-python3 check_tags.py tags.txt      (one tag per line, or a single comma-separated line)
+python3 check_tags.py tags.txt      (ONE line, tags separated by ", ", no #; the tags.txt working file is pasted as-is into the metadata document)
 Counts the way the upload form does: tags joined by commas, multi-word tags wrapped in quotes. Limit 500 total; tags over 30 chars are flagged for review only."""
 import argparse, re, sys
 ap = argparse.ArgumentParser(); ap.add_argument('tags'); ap.add_argument('--evidence', help='script/data/seo-keywords.md: every tag needs a row "| tag | source | signal |" in it, and at least 4 kinds of source must appear'); ap.add_argument('--main', help='main keyword: must be the first tag')
@@ -8,9 +8,11 @@ a = ap.parse_args()
 raw = open(a.tags, encoding='utf-8').read().strip()
 tags = [t.strip() for t in (raw.split('\n') if '\n' in raw else raw.split(',')) if t.strip()]
 err, rev = [], []
+if '\n' in raw: err.append('tags must be on ONE line separated by commas ("tag one, tag two"), not one per line')
 seen = {}
 for t in tags:
     k = t.lower()
+    if '#' in t: err.append(f'tag must not contain #: "{t}" (hashtags are a separate field)')
     if k in seen: err.append(f'duplicate: "{t}"')
     seen[k] = 1
     if len(t) > 30: rev.append(f'over 30 chars ({len(t)}), may be ignored by YouTube: "{t}"')

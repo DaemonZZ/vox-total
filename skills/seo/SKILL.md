@@ -7,7 +7,7 @@ Shorthand used below: `studio.py` = `python3 ~/.vox-total/plugin/bin/studio.py` 
 
 # SEO and metadata
 
-Reply in the user's language. Language, tone and legal wording come from the channel profile and `style/voice.md`. Output goes into the video's `script/10_metadata.md` (template: `references/metadata-template.md`) and `script/tags.txt`.
+Reply in the user's language. Language, tone and legal wording come from the channel profile and `style/voice.md`. Output goes into the video's `script/10_metadata.md` (template: `references/metadata-template.md`, nine fixed sections) and `script/tags.txt` (the tags only, **one line, separated by commas, no `#`**). The delivered metadata is **one self-contained document** (a Google Doc): all sections filled, **no link or path to another file**, tags on one line separated by commas, hashtags in their own section (and ending the description).
 
 
 ## Script gate (applies however this skill was started, with or without a slash command)
@@ -30,12 +30,12 @@ Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice 
 
 ## Steps
 1. **Research (mandatory, standard SEO)** (`references/research.md`): YouTube and Google autocomplete, "People also ask", top 10 results, tags of top videos, trend/demand data, from at least 4 kinds of source. Save the raw outputs and the table `| tag | source | signal |` in `script/data/seo-keywords.md`. Choose the main keyword by real demand the video fully serves; write down the gap. Never write tags or keywords from memory.
-2. **Draft** the metadata from the template: main + secondary keywords, 3 title options, description, 12–25 tags. Title rules: pain + curiosity + specifics, main keyword first, ≤ 70 chars, truthful (see the thumbnail skill's `titles.md`, the same rules). Description: keyword and promise within the first 160 characters, bullet list of what the video covers, chapters, a note on what the video is not, fictional characters, legal status and data dates, and sources.
-3. **Tags**: main keyword first, 12–25 tags, 350–500 characters; each tag comes from the research and has a source row. `scripts/check_tags.py script/tags.txt --evidence script/data/seo-keywords.md --main "<main keyword>"` → 0 errors, then agent `seo_research`. No competitor channel names, no misleading tags.
+2. **Draft** the metadata from the template: main + secondary keywords, 3 title options, description, 12–25 tags. Title rules: pain + curiosity + specifics, main keyword first, ≤ 70 chars, truthful (see the thumbnail skill's `titles.md`, the same rules). Description: keyword and promise within the first 160 characters, bullet list of what the video covers, chapters, a note on what the video is not, fictional characters, legal status and data dates, sources (real publications, never local files), and **3–5 hashtags on the last line**. Fill all nine template sections (keywords, thumbnail text, title, description, chapters, hashtags, tags, upload settings, evidence table inline).
+3. **Tags and hashtags**: tags are one line `tag one, tag two, …` (comma + space, no `#`), main keyword first, 12–25 tags, 350–500 characters; hashtags are separate: 3–5 words each starting with `#`, no spaces inside one, from the same research (prefer the video's topic and brand over generic ones); each tag comes from the research and has a source row. `scripts/check_tags.py script/tags.txt --evidence script/data/seo-keywords.md --main "<main keyword>"` → 0 errors, then agent `seo_research`. No competitor channel names, no misleading tags.
 4. **Chapters** (only once the final SRT exists): list the chapter openers from the storyboard/script parts, then `python3 scripts/chapters.py data/fixed.srt "<opening words>" …` to get times; read the cues near each time; write them into the description and the chapters section.
-5. **Check**: `python3 scripts/check_metadata.py script/10_metadata.md --keyword "<main keyword>"` → 0 errors.
+5. **Check**: `python3 scripts/check_metadata.py script/10_metadata.md --keyword "<main keyword>"` → 0 errors (it fails when a section is missing or empty, when the text points to a local file, when hashtags are missing or malformed, or when tags are not on one comma-separated line). The tags line in the document must be identical to `script/tags.txt`.
 6. Run `check_script.py <08_final.txt> --style <style.json> --title script/10_metadata.md --title script/tags.txt` (sensitive and banned words in the metadata). Show the three titles with reasons and a recommendation → **user** `seo_title`. After the final SRT: agent `chapters_filled`.
-7. Hand over to `publish` (the metadata becomes a doc in the delivery folder). If the thumbnail text changed, record the one actually used in section 2.
+7. Hand over to `publish` (the metadata document is created as a Google Doc in the delivery folder's `Tài liệu/`: content = the whole `10_metadata.md`, nothing left out). If the thumbnail text changed, record the one actually used in section 2.
 
 ## Rules
 - Never write claims the video does not support; no health, money or legal promises; no keyword stuffing; no clickbait that the script cannot back.

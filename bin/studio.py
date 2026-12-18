@@ -436,8 +436,11 @@ def _deliverables(c, d, so):
     srt = os.path.join(d, 'data', 'fixed.srt')
     if os.path.exists(srt): items.append((srt, '%s.%s.srt' % (name, loc)))
     for f in sorted(glob.glob(os.path.join(d, 'thumb', 'thumbnail_portrait_*.png' if sh else 'thumbnail_*.png'))): items.append((f, '%s_%s' % (so, os.path.basename(f))))
-    for rel, nm in (('script/10_metadata.md', '%s_metadata.md' % so), ('script/tags.txt', '%s_tags.txt' % so),
-                    ('data/credits.csv', '%s_credits.csv' % so)):
+    # Metadata là MỘT tài liệu Google Doc đủ mục (tạo bằng connector, tags cách nhau dấu phẩy, có hashtag); không chép tags.txt riêng.
+    # Kênh lưu local không có Doc: chép bản .md thay thế.
+    docs = [('data/credits.csv', '%s_credits.csv' % so)]
+    if c.get('storage') != 'drive': docs.insert(0, ('script/10_metadata.md', '%s_metadata.md' % so))
+    for rel, nm in docs:
         if os.path.exists(os.path.join(d, rel)): items.append((os.path.join(d, rel), os.path.join(DOCS, nm)))
     return items
 
@@ -459,7 +462,9 @@ def cmd_export(a):
         rows.append({'file': nm, 'status': 'copied', 'match': _sha(src) == _sha(out)})
     for sub in ('Ảnh', 'music'): os.makedirs(os.path.join(dest, sub), exist_ok=True)
     ok = all(r.get('match', True) for r in rows)
-    print(json.dumps({'dest': dest, 'files': rows, 'all_match': ok}, ensure_ascii=False, indent=2))
+    out = {'dest': dest, 'files': rows, 'all_match': ok}
+    if c.get('storage') == 'drive': out['can_lam'] = 'tạo Google Doc "%s - Metadata: <tiêu đề>" trong %s (đủ mục, không link tệp khác, tags cách nhau dấu phẩy, có hashtag)' % (a.so, os.path.join(dest, DOCS))
+    print(json.dumps(out, ensure_ascii=False, indent=2))
     sys.exit(0 if ok else 1)
 
 REBUILDABLE = ('out/chunks', 'out/audio', 'out/shots', 'out/lemo', 'out/broll')
@@ -1189,8 +1194,7 @@ def cmd_short(a):
         dest = _short_dest(c, sid); os.makedirs(dest, exist_ok=True); name = '%s_%s' % (sid, _slug(c['channel']))
         loc = c.get('subtitle_locale') or {'vi': 'vi_VN', 'en': 'en_US'}.get(c.get('language', ''), (c.get('language', 'xx') + '_XX'))
         items = [(out, name + '_short.mp4'), (os.path.join(d, 'data', 'doan.srt'), '%s.%s.srt' % (name, loc))]
-        if os.path.exists(os.path.join(d, 'metadata.md')): items.append((os.path.join(d, 'metadata.md'), sid + '_metadata.md'))
-        if os.path.exists(os.path.join(d, 'tags.txt')): items.append((os.path.join(d, 'tags.txt'), sid + '_tags.txt'))
+        if c.get('storage') != 'drive' and os.path.exists(os.path.join(d, 'metadata.md')): items.append((os.path.join(d, 'metadata.md'), sid + '_metadata.md'))
         for f in sorted(glob.glob(os.path.join(d, 'thumb', '*.png'))): items.append((f, '%s_%s' % (sid, os.path.basename(f))))
         res = []
         for src, nm in items:
