@@ -16,6 +16,7 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 | `/vox-total:setup` | Tên kênh, host, logo, nơi lưu (Drive/local), API voice/ảnh/animation, nhạc |
 | `/vox-total:new-video 001` | Tạo video mới, chọn lối vào: ý tưởng hoặc video nguồn |
 | `/vox-total:clone-nhanh 004 <video gốc>` | Clone nhanh: bắt buộc có video gốc (link hoặc file), bỏ bước từ khóa/cụm, thư mục giao hàng tên `004 - Clone` cùng chỗ các video khác (kênh chuyên clone thì không đánh dấu). Kiểu làm mặc định của kênh (`studio.py kieu day-du|clone-nhanh`): auto bật thì không hỏi lại |
+| `/vox-total:lam-short 005` | Làm Short (video dọc 1080×1920, ≤ 59 giây) cho video chính đã xong: video độc lập với kịch bản mới (không trích video chính), chạy đủ kịch bản, dựng, thumbnail dọc, SEO, giao vào `N.3 - Short <kênh>/005-S1`, ghi vào thư viện Short riêng (có cột video chính và ghi chú). Muốn cắt đoạn từ video chính: thêm `cat 0:45-1:20` |
 | `/vox-total:continue 001` | Xem đang ở bước nào và làm tiếp |
 | `/vox-total:kenh` | Xem kênh, chọn kênh cho session này, thêm kênh mới (mỗi session gắn một kênh riêng) |
 | `/vox-total:phong-cach` | Chọn phong cách dựng: Vox cơ bản (giấy cắt dán), Lemo hỗn hợp; `them <mã>` thêm phong cách dựng mới (lưu ở `~/.vox-total/styles/`), `xoa <mã>` |

@@ -46,3 +46,6 @@ Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final
 
 ## Auto mode: không dừng giữa các bước (chạy liền)
 Khi `studio.py auto <id>` ra `on`: làm xong bước/giai đoạn này thì **tự làm bước kế tiếp ngay**, không dừng để báo "xong rồi, làm tiếp không?", không hỏi "tiếp theo làm gì". Chuỗi giai đoạn: kịch bản (`script`) → dựng (`produce`) → thumbnail → SEO → giao hàng (`publish`); `/vox-total:continue` cho biết bước kế tiếp. Chỉ dừng ở: cổng loại người dùng còn lại (`cluster_chosen`, `script_locked`, `storyboard_approved`, `preview_approved`, `thumb_concept`, `thumb_approved`, `seo_title`), điều kiện `escalate_if` của cổng agent, hoặc lỗi chặn thật (Chrome không kết nối, hết hạn mức, CAPTCHA). Báo các quyết định agent gộp một lần ở lần dừng kế tiếp. Auto tắt: dừng và hỏi như thường.
+
+## Short
+Video là Short (`VIDEO.json` có `short: true`): `export`/`finish` tự chép vào thư mục `N.3 - Short <kênh>/<mã>-S<k>` (file `<id>_<Kênh>_short.mp4`, chỉ ảnh bìa dọc) và ghi vào **thư viện Short** (không phải thư viện video chính); còn lại như trên.

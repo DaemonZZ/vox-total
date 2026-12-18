@@ -35,3 +35,6 @@ Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice 
 
 ## Auto mode: không dừng giữa các bước (chạy liền)
 Khi `studio.py auto <id>` ra `on`: làm xong bước/giai đoạn này thì **tự làm bước kế tiếp ngay**, không dừng để báo "xong rồi, làm tiếp không?", không hỏi "tiếp theo làm gì". Chuỗi giai đoạn: kịch bản (`script`) → dựng (`produce`) → thumbnail → SEO → giao hàng (`publish`); `/vox-total:continue` cho biết bước kế tiếp. Chỉ dừng ở: cổng loại người dùng còn lại (`cluster_chosen`, `script_locked`, `storyboard_approved`, `preview_approved`, `thumb_concept`, `thumb_approved`, `seo_title`), điều kiện `escalate_if` của cổng agent, hoặc lỗi chặn thật (Chrome không kết nối, hết hạn mức, CAPTCHA). Báo các quyết định agent gộp một lần ở lần dừng kế tiếp. Auto tắt: dừng và hỏi như thường.
+
+## Short (khi `VIDEO.json` có `short: true`)
+Chỉ làm **ảnh dọc 1080×1920**: `thumbnail_portrait_text.png` và `thumbnail_portrait_notext.png`, không làm ảnh ngang. Ba phương án A/B/C và các cổng như thường; bố cục theo khung dọc: chủ thể ở nửa trên, chữ lớn ≤ 4 từ, **đáy 18 %, cạnh phải 12 %, đỉnh 10 % để trống** (tiêu đề và nút của nền tảng che vùng đó). Ảnh bìa nên cùng khung hình mạnh nhất của móc mở đầu.

@@ -34,6 +34,7 @@ Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final
 ## Entry paths
 - **Idea** → `references/entry-idea.md`
 - **Source video (URL)** → `references/entry-source.md`
+- **Short độc lập** (`VIDEO.json` có `kieu_short: doc-lap`, tạo bằng `studio.py short new`) → `references/entry-short.md`
 - **Clone nhanh** (video tạo bằng `new-video --clone`, bắt buộc có video gốc; bỏ bước 1–2) → `references/entry-clone.md`, with a **clone mode** asked there: `goc` (clone ý gốc) or `sua` (clone có sửa đổi hợp lý: kiểm chứng, bản địa hoá, gợi ý câu từ); stored by `studio.py clone <id> goc|sua`.
 
 **Order is fixed: step 1 (keywords) comes before clusters, on both paths.** Both end at the same artifact: `02_clusters.md` (3–5 clusters, one recommended). **Stop: user picks a cluster and a length.**

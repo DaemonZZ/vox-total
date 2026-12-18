@@ -6,7 +6,7 @@ H = os.path.expanduser(os.environ.get('VOX_TOTAL_HOME') or '~/.vox-total')
 CFG, SEC = os.path.join(H, 'config.json'), os.path.join(H, 'secrets.env')
 KEYS = {'work_dir','subtitle_locale','channel','host','language','voice_style','logo','logo_corner','logo_opacity','storage','storage_dir',
         'voice_provider','voice_id','voice_speed','image_provider','animation_provider','music_provider','style',
-        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build','kieu_video'}
+        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build','kieu_video','short_library_sheet','short_library_path','short_font'}
 DEFAULT = {'logo_corner':'top-right','logo_opacity':0.35,'storage':'local','voice_speed':1.0,'style':'lemo-hon-hop',
            'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5'}
 
@@ -274,6 +274,8 @@ def _prereq(d, g, gid, st):
     n = gid.split(':', 1)[1] if ':' in gid else ''
     if gid == 'cluster_chosen' and _is_quick(d):   # clone nhanh: không có bước từ khóa/cụm, ý gốc là video người dùng đưa
         g = dict(g, requires=['data/source_transcript.txt', 'script/00_source_notes.md'])
+    if gid == 'cluster_chosen' and _is_sdl(d):   # Short độc lập: không có bước từ khóa/cụm, chỉ cần chốt góc kể và có tài liệu của video chính
+        g = dict(g, requires=['script/02_goc.md', 'data/chinh/final.txt'])
     miss = [r.replace('{N}', n) for r in g.get('requires', []) if not os.path.exists(os.path.join(d, r.replace('{N}', n)))]
     if miss: sys.exit('chưa thể duyệt %s, thiếu file: %s' % (gid, ', '.join(miss)))
     need = [x for x in g.get('after', []) if x not in st]
@@ -400,7 +402,18 @@ def _folder_name(c, so):
         if os.path.isdir(os.path.join(base, n)): return base, n
     return base, (so + CLONE_MARK if _video_meta(c, so).get('clone_nguon') and c.get('kieu_video') != 'clone-nhanh' else so)   # kênh chuyên clone: không cần đánh dấu
 
+def _is_short_id(so): return bool(re.fullmatch(r'\d+-S\d+', so or ''))
+
+def _vmeta(d):
+    try: return json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8'))
+    except Exception: return {}
+
+def _is_sdl(d):
+    """Short độc lập: video riêng có kịch bản mới, chạy đủ kịch bản → dựng → thumbnail → SEO → giao hàng (khung dọc)."""
+    v = _vmeta(d); return bool(v.get('short')) and v.get('kieu_short') == 'doc-lap'
+
 def _dest(c, so):
+    if _is_short_id(so): return _short_dest(c, so)
     """Thư mục giao hàng của một video. Đã chạy init-tree: <N>.1 - Video <kênh>/<số>; chưa thì kiểu cũ storage_dir/<kênh>/<số>.
     Video clone nhanh: <số> - Clone."""
     base, n = _folder_name(c, so)
@@ -416,12 +429,13 @@ def _deliverables(c, d, so):
     name = '%s_%s' % (so, _slug(c['channel']))
     loc = c.get('subtitle_locale') or {'vi': 'vi_VN', 'en': 'en_US'}.get(c.get('language', ''), (c.get('language', 'xx') + '_XX'))
     items = []
-    v = sorted(glob.glob(os.path.join(d, 'out', '*_1080p.mp4')))
-    if not v: sys.exit('no final video: out/*_1080p.mp4 missing (run skill produce first)')
-    items.append((v[-1], name + '_1080p.mp4'))
+    sh = _is_sdl(d)
+    v = sorted(glob.glob(os.path.join(d, 'out', '*_short.mp4' if sh else '*_1080p.mp4')))
+    if not v: sys.exit('no final video: out/%s missing (run skill produce first)' % ('*_short.mp4' if sh else '*_1080p.mp4'))
+    items.append((v[-1], name + ('_short.mp4' if sh else '_1080p.mp4')))
     srt = os.path.join(d, 'data', 'fixed.srt')
     if os.path.exists(srt): items.append((srt, '%s.%s.srt' % (name, loc)))
-    for f in sorted(glob.glob(os.path.join(d, 'thumb', 'thumbnail_*.png'))): items.append((f, '%s_%s' % (so, os.path.basename(f))))
+    for f in sorted(glob.glob(os.path.join(d, 'thumb', 'thumbnail_portrait_*.png' if sh else 'thumbnail_*.png'))): items.append((f, '%s_%s' % (so, os.path.basename(f))))
     for rel, nm in (('script/10_metadata.md', '%s_metadata.md' % so), ('script/tags.txt', '%s_tags.txt' % so),
                     ('data/credits.csv', '%s_credits.csv' % so)):
         if os.path.exists(os.path.join(d, rel)): items.append((os.path.join(d, rel), os.path.join(DOCS, nm)))
@@ -552,6 +566,7 @@ def _sheet_update(c, a):
             'ghi': cols}
 
 def _lib_hook(so, status, create=False):
+    if _is_short_id(so): _slib_set(load(), so, **{'Trạng thái': status}); return
     """Cổng vừa duyệt kéo trạng thái thư viện lên (không bao giờ lùi). Sheet: in dòng cần ghi để Claude ghi; CSV: tự ghi."""
     c = load()
     rank = lambda x: STATUSES.index(x) if x in STATUSES[:-1] else -1
@@ -578,6 +593,14 @@ def _lib_hook(so, status, create=False):
 
 def cmd_library(a):
     c = load()
+    if _is_short_id(a.so):   # Short: thư viện riêng
+        if a.action == 'set':
+            if a.status:
+                a.status = _norm_status(a.status)
+                if a.status == 'Đã đăng' and a.by != 'user': sys.exit('"Đã đăng" chỉ ghi khi người dùng nói đã đăng: dùng --by user')
+            _slib_set(c, a.so, **{'Trạng thái': a.status, 'Tiêu đề Short': a.title, 'Link Short': a.url, 'Ghi chú': a.note, '_by_user': a.by == 'user'})
+        else: cmd_short_library(argparse.Namespace(action='list'))
+        return
     if a.action == 'set' and a.status:
         a.status = _norm_status(a.status)
         if a.status == 'Đã đăng' and a.by != 'user': sys.exit('"Đã đăng" chỉ ghi khi người dùng nói đã đăng: dùng --by user')
@@ -841,7 +864,8 @@ def cmd_new_video(a):
             a.clone = os.path.abspath(os.path.expanduser(a.clone))
             if not os.path.isfile(a.clone): sys.exit('không thấy file video gốc: ' + a.clone)
         if a.short: sys.exit('clone nhanh chưa hỗ trợ Short')
-    d = os.path.join(work_root(c), c['channel'], ('short-' if a.short else '') + a.so)
+    if a.short: sys.exit('Short làm bằng: studio.py short new <mã video chính> (video độc lập, kịch bản mới) hoặc studio.py short cut <mã> --start --end (cắt đoạn); dùng /vox-total:lam-short')
+    d = os.path.join(work_root(c), c['channel'], a.so)
     old = [f for f in ('VIDEO.json', 'gates.json') if os.path.exists(os.path.join(d, f))]
     if old and not a.redo:
         sys.exit('video %s đã có (%s). Đây là làm lại? Hỏi người dùng rồi chạy lại với --redo: thư mục cũ được đổi tên giữ lại, '
@@ -892,12 +916,21 @@ def cmd_progress(a):
     if not os.path.isdir(d): sys.exit('no video folder')
     has = lambda p: os.path.exists(os.path.join(d, p))
     gf = os.path.join(d, 'gates.json'); st = json.load(open(gf, encoding='utf-8')) if os.path.exists(gf) else {}
+    try: vm = json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8'))
+    except Exception: vm = {}
+    if vm.get('short') and vm.get('kieu_short') == 'cat':   # Short cắt đoạn: chỉ các cổng của skill short
+        au = vm.get('auto'); todo = [g for g in _gates() if g['skill'] == 'short' and g['id'] not in st]
+        print(json.dumps({'thu_muc': d, 'short': True, 'video_chinh': vm.get('chinh'), 'doan': vm.get('doan'), 'buoc_tiep': todo[0]['id'] if todo else 'xong',
+                          'auto_mode': au, 'cho_nguoi_dung_xac_nhan': [g['id'] for g in todo if _etype(g, au) == 'user' or au is not True],
+                          'agent_tu_quyet': [g['id'] for g in todo if _etype(g, au) == 'agent' and au is True],
+                          'xong': [g['id'] for g in _gates() if g['skill'] == 'short' and g['id'] in st]}, ensure_ascii=False)); return
     # xong = có file VÀ cổng chốt của bước đã duyệt
     gm = lambda *gs: all(x in st for x in gs)
+    sdl = _is_sdl(d)   # Short độc lập: video dọc, không có chương
     steps = [('script', has('script/08_final.txt'), ('script_locked',)),
-             ('produce', bool(glob.glob(os.path.join(d, 'out', '*_1080p.mp4'))), ('final_rendered',)),
-             ('thumbnail', bool(glob.glob(os.path.join(d, 'thumb', 'thumbnail_*.png'))), ('thumb_approved',)),
-             ('seo', has('script/10_metadata.md'), ('seo_title', 'chapters_filled')),
+             ('produce', bool(glob.glob(os.path.join(d, 'out', '*_short.mp4' if sdl else '*_1080p.mp4'))), ('final_rendered',)),
+             ('thumbnail', bool(glob.glob(os.path.join(d, 'thumb', 'thumbnail_portrait_*.png' if sdl else 'thumbnail_*.png'))), ('thumb_approved',)),
+             ('seo', has('script/10_metadata.md'), ('seo_title',) if sdl else ('seo_title', 'chapters_filled')),
              ('publish', 'export_verified' in st, ('publish_ok',))]
     done = [n for n, ok, g in steps if ok and gm(*g)]
     wait = [{'buoc': n, 'cho_chot': [x for x in g if x not in st]} for n, ok, g in steps if ok and not gm(*g)]
@@ -905,7 +938,7 @@ def cmd_progress(a):
     strict = _auto(d) is not True
     todo = []
     for g in _gates():
-        if g['skill'] != nxt: continue
+        if g['skill'] != nxt or (sdl and g['id'] == 'chapters_filled'): continue
         if '*' not in g['id']:
             if g['id'] not in st: todo.append((g['id'], g))
             continue
@@ -913,6 +946,280 @@ def cmd_progress(a):
     pend = [i for i, g in todo if _etype(g, _auto(d)) == 'user' or strict]
     auto = [i for i, g in todo if _etype(g, _auto(d)) == 'agent' and not strict]
     print(json.dumps({'thu_muc': d, 'buoc_tiep': nxt, 'auto_mode': _auto(d), 'cho_nguoi_dung_xac_nhan': pend, 'agent_tu_quyet': auto, 'xong': done, 'co_file_nhung_chua_chot': wait}, ensure_ascii=False))
+
+# ---- Short: lấy một đoạn nhỏ từ video chính, khung dọc 1080x1920, thư viện riêng, giao hàng ở N.3
+SHORT_STATUSES = STATUSES   # Short dùng đủ 9 trạng thái như video chính
+SLIB_COLS = ['Thứ tự', 'Mã Short', 'Kiểu', 'Video chính', 'Tên video chính', 'Link video chính', 'Tiêu đề Short', 'Đoạn lấy', 'Thời lượng (giây)',
+             'Trạng thái', 'Video output', 'Ngày đăng', 'Link Short', 'Ghi chú video chính', 'Ghi chú']
+
+def _short_mod():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import short as m
+    return m
+
+def _short_base(c):
+    """Thư mục N.3 - Short <kênh> (nếu kênh chưa có thì dùng <storage_dir>/<kênh>/Short)."""
+    if c.get('short_dir'): return os.path.expanduser(c['short_dir'])
+    ch = os.path.expanduser(c.get('channel_dir') or '')
+    if ch and os.path.isdir(ch):
+        import unicodedata; nfc = lambda t: unicodedata.normalize('NFC', t)
+        m = next((x for x in sorted(os.listdir(ch)) if re.match(r'\d+\.3 - ', nfc(x)) and os.path.isdir(os.path.join(ch, x))), None)
+        if m: return os.path.join(ch, m)
+        if c.get('channel_no'): return os.path.join(ch, TREE[2].format(n=c['channel_no'], k=c['channel']))
+    return os.path.join(os.path.expanduser(c['storage_dir']), c['channel'], 'Short')
+
+def _short_dest(c, sid): return os.path.join(_short_base(c), sid)
+
+def _main_files(c, chinh):
+    """Video chính (1080p) và SRT cuối: ưu tiên thư mục giao hàng, rồi thư mục làm việc."""
+    wd = os.path.join(work_root(c), c.get('channel', ''), chinh); dd = _dest(c, chinh)
+    mp4 = (sorted(glob.glob(os.path.join(dd, '*_1080p.mp4'))) + sorted(glob.glob(os.path.join(wd, 'out', '*_1080p.mp4'))))
+    srt = (sorted(glob.glob(os.path.join(dd, '*.srt'))) + sorted(glob.glob(os.path.join(wd, 'data', 'fixed.srt'))))
+    return (mp4[0] if mp4 else None), (srt[0] if srt else None)
+
+def _main_materials(c, chinh, outdir, script_override=None):
+    """Chép tài liệu của video chính để Short tham khảo (không để trích): kịch bản chốt, kiểm chứng, từ khóa SEO, lời video gốc.
+    Lấy từ thư mục làm việc; đã giao hàng và dọn thì lấy từ gói nguồn."""
+    rels = {'final.txt': 'script/08_final.txt', 'factcheck.md': 'script/09_factcheck.md', 'seo-keywords.md': 'script/data/seo-keywords.md',
+            'metadata.md': 'script/10_metadata.md', 'tags.txt': 'script/tags.txt', 'source_transcript.txt': 'data/source_transcript.txt'}
+    os.makedirs(outdir, exist_ok=True); got = {}
+    wd = os.path.join(work_root(c), c.get('channel', ''), chinh)
+    for k, rel in rels.items():
+        f = os.path.join(wd, rel)
+        if os.path.exists(f): shutil.copy(f, os.path.join(outdir, k)); got[k] = f
+    if len(got) < len(rels):
+        tars = [t for t in (_pack_path(c, chinh), os.path.join(_dest(c, chinh), 'source', '%s_source.tar.gz' % chinh)) if os.path.exists(t)]
+        if tars:
+            with tarfile.open(tars[0], 'r:gz') as tf:
+                names = {m.name: m for m in tf.getmembers() if m.isfile()}
+                for k, rel in rels.items():
+                    mem = names.get('%s/%s' % (chinh, rel))
+                    if k not in got and mem is not None:
+                        with tf.extractfile(mem) as src, open(os.path.join(outdir, k), 'wb') as dst: shutil.copyfileobj(src, dst)
+                        got[k] = tars[0] + '::' + mem.name
+    if script_override and os.path.exists(os.path.expanduser(script_override)):
+        shutil.copy(os.path.expanduser(script_override), os.path.join(outdir, 'final.txt')); got['final.txt'] = script_override
+    return got
+
+def _short_next_id(c, chinh):
+    used = set()
+    pat = re.compile(r'^%s-S(\d+)' % re.escape(chinh))
+    for base in (os.path.join(work_root(c), c.get('channel', '')), _short_base(c)):
+        if os.path.isdir(base):
+            for x in os.listdir(base):
+                m = pat.match(x)
+                if m: used.add(int(m.group(1)))
+    f = _slib_path(c)
+    for r in _slib_read(f):
+        m = pat.match(r.get('Mã Short', ''))
+        if m: used.add(int(m.group(1)))
+    return '%s-S%d' % (chinh, max(used) + 1 if used else 1)
+
+def _slib_path(c):
+    if c.get('short_library_path'): return os.path.expanduser(c['short_library_path'])
+    base = os.path.expanduser(c.get('channel_dir') or os.path.join(c.get('storage_dir', '.'), c.get('channel', '')))
+    return os.path.join(base, 'Thư viện Short %s.csv' % c.get('channel', 'kênh'))
+
+def _slib_read(f):
+    import csv
+    if not os.path.exists(f): return []
+    with open(f, encoding='utf-8-sig', newline='') as fh: return [r for r in csv.DictReader(fh)]
+
+def _slib_write(f, rows):
+    import csv
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, 'w', encoding='utf-8-sig', newline='') as fh:
+        w = csv.DictWriter(fh, fieldnames=SLIB_COLS); w.writeheader()
+        for r in rows: w.writerow({k: r.get(k, '') for k in SLIB_COLS})
+
+def _slib_set(c, sid, **cols):
+    """Ghi/ cập nhật một dòng thư viện Short. CSV: tự ghi. Google Sheet (short_library_sheet): in dòng cần ghi để Claude ghi bằng công cụ Sheets."""
+    cols = {k: v for k, v in cols.items() if v not in (None, '')}
+    if cols.get('Trạng thái') == 'Đã đăng' and not cols.pop('_by_user', False): sys.exit('"Đã đăng" chỉ ghi khi người dùng nói đã đăng: dùng --by user')
+    cols.pop('_by_user', None)
+    if c.get('short_library_sheet'):
+        print('THƯ VIỆN SHORT: ' + json.dumps({'sheet': c['short_library_sheet'], 'tab': 'Thư viện Short', 'header_row': 1, 'ma_short': sid, 'ghi': cols,
+              'cach_lam': 'đọc hàng 1 (tiêu đề), tìm cột THEO TÊN; tìm dòng có "Mã Short" = ma_short, chưa có thì thêm dòng cuối (Thứ tự = số lớn nhất + 1); chỉ ghi các cột trong "ghi"; trạng thái không lùi (thu_tu)',
+              'thu_tu': SHORT_STATUSES[:-1]}, ensure_ascii=False)); return
+    f = _slib_path(c); rows = _slib_read(f)
+    r = next((x for x in rows if x['Mã Short'] == sid), None)
+    if r is None:
+        r = {'Thứ tự': str(len(rows) + 1), 'Mã Short': sid}; rows.append(r)
+    cur, new = r.get('Trạng thái', ''), cols.get('Trạng thái')
+    rk = lambda x: SHORT_STATUSES.index(x) if x in SHORT_STATUSES[:-1] else -1
+    if new and cur and cur != 'Tạm dừng' and rk(new) < rk(cur) and new != 'Tạm dừng': cols.pop('Trạng thái')   # trạng thái không lùi
+    r.update(cols); _slib_write(f, rows)
+    print('THƯ VIỆN SHORT: %s -> %s (%s)' % (sid, r.get('Trạng thái', ''), os.path.basename(f)))
+
+def _svid(sid):
+    d = _vdir(sid); v = json.load(open(os.path.join(d, 'VIDEO.json'), encoding='utf-8'))
+    if not v.get('short'): sys.exit('%s không phải Short' % sid)
+    return d, v
+
+def cmd_short(a):
+    m = _short_mod(); c = load(); mm = missing(c)
+    if mm: sys.exit('chưa setup, thiếu: ' + ', '.join(mm))
+    act = a.action
+    if act == 'new':   # Short độc lập: video riêng, kịch bản mới, chạy đủ quy trình như video chính
+        if not a.auto: sys.exit('ask the user: turn AUTO mode on for this Short? Then rerun with --auto on|off')
+        chinh = a.so; sid = _short_next_id(c, chinh); d = os.path.join(work_root(c), c['channel'], sid)
+        for sub in ('script', 'data/chinh', 'assets', 'out', 'thumb'): os.makedirs(os.path.join(d, sub), exist_ok=True)
+        eng = os.path.join(ROOT, 'template')
+        for sub in ('render', 'srt', 'scripts', 'audio', 'rig'):
+            if os.path.isdir(os.path.join(eng, sub)): shutil.copytree(os.path.join(eng, sub), os.path.join(d, sub), dirs_exist_ok=True)
+        shutil.copy(os.path.join(eng, 'requirements.txt'), d)
+        got = _main_materials(c, chinh, os.path.join(d, 'data', 'chinh'), a.chinh_script)
+        if 'final.txt' not in got:
+            shutil.rmtree(d, ignore_errors=True)
+            sys.exit('không tìm thấy kịch bản chốt của video chính %s (script/08_final.txt trong thư mục làm việc hoặc gói nguồn đã đóng); chỉ định file bằng --chinh-script' % chinh)
+        # file dùng cho bộ kiểm tra trùng câu (--source): kịch bản video chính + lời video gốc nếu có
+        with open(os.path.join(d, 'data', 'chinh', 'khong_trich.txt'), 'w', encoding='utf-8') as out:
+            for k in ('final.txt', 'source_transcript.txt'):
+                if k in got: out.write(open(os.path.join(d, 'data', 'chinh', k), encoding='utf-8').read() + '\n')
+        goc = (a.goc or '').strip()
+        open(os.path.join(d, 'script', '02_goc.md'), 'w', encoding='utf-8').write(
+            '# Góc kể của Short %s (từ video chính %s)\n\nÝ chính (một ý duy nhất): %s\n\nMóc mở đầu (3 giây đầu):\nĐiểm trả lời / cú chốt:\nCâu dẫn về video chính (cuối Short):\nĐộ dài mục tiêu: 20-59 giây (khoảng 200-230 âm tiết)\n\n'
+            'Ghi chú: Short này là video ĐỘC LẬP, kịch bản viết mới, không trích câu nào của video chính hay video gốc.\n' % (sid, chinh, goc or '(điền khi chốt góc)'))
+        json.dump({'so': sid, 'short': True, 'kieu_short': 'doc-lap', 'chinh': chinh, 'kenh': c['channel'], 'auto': a.auto == 'on', 'goc': goc,
+                   'chinh_tieu_de': a.chinh_title or '', 'khung': '1080x1920'}, open(os.path.join(d, 'VIDEO.json'), 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
+        json.dump({'auto_mode_choice': {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': 'user', 'note': 'auto ' + a.auto}},
+                  open(os.path.join(d, 'gates.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+        print(d)
+        print(json.dumps({'ma_short': sid, 'tai_lieu_video_chinh': sorted(got), 'giao_hang': _short_dest(c, sid), 'khung': '1080x1920',
+                          'kiem_tra_trich': 'check_script.py --source data/chinh/khong_trich.txt'}, ensure_ascii=False), file=sys.stderr)
+        _slib_set(c, sid, **{'Kiểu': 'Độc lập', 'Video chính': chinh, 'Tên video chính': a.chinh_title, 'Link video chính': a.chinh_link, 'Trạng thái': 'Chưa viết',
+                             'Ghi chú video chính': 'Viết lại độc lập từ chủ đề của video %s%s, không trích đoạn' % (chinh, (' "%s"' % a.chinh_title) if a.chinh_title else '')})
+        return
+    if act == 'cut':
+        if not a.start or not a.end: sys.exit('cần --start và --end (mm:ss) của đoạn lấy từ video chính')
+        mp4, srt = (a.video, a.srt) if a.video else _main_files(c, a.so)
+        srt = a.srt or srt
+        if not mp4 or not os.path.exists(mp4): sys.exit('không thấy video chính %s (cần *_1080p.mp4 trong thư mục giao hàng hoặc out/ của thư mục làm việc); chỉ định bằng --video' % a.so)
+        if not srt or not os.path.exists(srt): sys.exit('không thấy SRT cuối của video chính; chỉ định bằng --srt')
+        try: t0, t1 = m.parse_time(a.start), m.parse_time(a.end)
+        except ValueError as e: sys.exit(str(e))
+        info = m.probe(mp4)
+        if t1 <= t0 or t1 > info['dur'] + 0.5: sys.exit('đoạn không hợp lệ (video chính dài %s)' % m.fmt_mmss(info['dur']))
+        cues = m.read_srt(srt)
+        if not a.no_snap: t0, t1 = m.snap(cues, t0, t1)
+        lim = m.MAX_LONG if a.long else m.MAX_STD
+        if t1 - t0 > lim: sys.exit('đoạn dài %.0fs, Short chuẩn ≤ %ds (thêm --long nếu muốn tới 179s, lúc đó không còn là Short chuẩn 59s)' % (t1 - t0, m.MAX_STD))
+        if t1 - t0 < 8: sys.exit('đoạn quá ngắn (%.0fs), nên 20–59 giây' % (t1 - t0))
+        if not a.auto: sys.exit('ask the user: turn AUTO mode on for this Short? Then rerun with --auto on|off')
+        sid = _short_next_id(c, a.so); d = os.path.join(work_root(c), c['channel'], sid)
+        for sub in ('data', 'out'): os.makedirs(os.path.join(d, sub), exist_ok=True)
+        sl = m.slice_cues(cues, t0, t1); m.write_srt(sl, os.path.join(d, 'data', 'doan.srt'))
+        vj = {'so': sid, 'short': True, 'chinh': a.so, 'kenh': c['channel'], 'auto': a.auto == 'on', 'layout': a.layout or 'blur', 'focus': 0.5 if a.focus is None else a.focus,
+              'kieu_short': 'cat', 'nguon_mp4': mp4, 'nguon_srt': srt, 'doan': {'start': round(t0, 3), 'end': round(t1, 3)}, 'chinh_tieu_de': a.chinh_title or ''}
+        json.dump(vj, open(os.path.join(d, 'VIDEO.json'), 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
+        json.dump({'auto_mode_choice': {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': 'user', 'note': 'auto ' + a.auto}},
+                  open(os.path.join(d, 'gates.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+        ev = os.path.join(work_root(c), c['channel'], a.so, 'script', 'data', 'seo-keywords.md')
+        if os.path.exists(ev): shutil.copy(ev, os.path.join(d, 'data', 'seo-keywords-video-chinh.md'))
+        print(d)
+        print(json.dumps({'ma_short': sid, 'doan': '%s - %s' % (m.fmt_mmss(t0), m.fmt_mmss(t1)), 'giay': round(t1 - t0, 1), 'so_cau': len(sl),
+                          'giao_hang': _short_dest(c, sid), 'khung': '1080x1920', 'layout': a.layout or 'blur'}, ensure_ascii=False), file=sys.stderr)
+        _slib_set(c, sid, **{'Video chính': a.so, 'Tên video chính': a.chinh_title, 'Link video chính': a.chinh_link, 'Đoạn lấy': '%s - %s' % (m.fmt_mmss(t0), m.fmt_mmss(t1)),
+                             'Thời lượng (giây)': str(round(t1 - t0)), 'Trạng thái': 'Đã tạo kịch bản', 'Kiểu': 'Cắt đoạn',
+                             'Ghi chú video chính': 'Lấy đoạn %s - %s của video %s%s' % (m.fmt_mmss(t0), m.fmt_mmss(t1), a.so, (' "%s"' % a.chinh_title) if a.chinh_title else '')})
+        return
+    if act == 'plan':
+        mp4, srt = _main_files(c, a.so); info = m.probe(mp4) if mp4 else {}
+        print(json.dumps({'video_chinh': mp4, 'srt': srt, 'dai': m.fmt_mmss(info.get('dur', 0)) if info else None,
+                          'khung_goc': '%sx%s' % (info.get('w'), info.get('h')) if info else None,
+                          'giao_hang_short': _short_base(c), 'chuan': 'dọc 1080x1920, 30fps, 20–59 giây, bắt đầu và kết thúc ở ranh giới câu, chữ trong vùng an toàn'}, ensure_ascii=False, indent=2)); return
+    if act == 'list':
+        base = os.path.join(work_root(c), c['channel']); out = []
+        for x in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+            vf = os.path.join(base, x, 'VIDEO.json')
+            if re.match(r'^%s-S\d+$' % re.escape(a.so), x) and os.path.exists(vf):
+                v = json.load(open(vf, encoding='utf-8')); out.append({'ma': x, 'doan': v.get('doan'), 'layout': v.get('layout')})
+        print(json.dumps({'dang_lam': out, 'thu_vien': _slib_path(c) if not c.get('short_library_sheet') else c['short_library_sheet']}, ensure_ascii=False, indent=2)); return
+    if act == 'burn':   # Short độc lập: video dọc đã dựng + trộn tiếng → đốt phụ đề, logo, chuẩn 1080x1920, -14 LUFS
+        d = _vdir(a.so); v = _vmeta(d)
+        if not v.get('short'): sys.exit('%s không phải Short' % a.so)
+        try: import PIL  # noqa
+        except ImportError:
+            vpy = next((x for x in (os.path.join(H, 'venv', 'bin', 'python'), os.path.expanduser('~/.vox-total/venv/bin/python')) if os.path.exists(x)), None)
+            if vpy and os.path.abspath(sys.executable) != os.path.abspath(vpy): os.execv(vpy, [vpy] + sys.argv)
+            sys.exit('cần Pillow: chạy studio.py install-env')
+        vid = a.video if a.video else next(iter(sorted(glob.glob(os.path.join(d, 'out', '*_master.mp4')) + glob.glob(os.path.join(d, 'lemo', 'out', '*.mp4')))), None)
+        srt = a.srt or os.path.join(d, 'data', 'fixed.srt')
+        if not vid or not os.path.exists(vid): sys.exit('thiếu video dọc đã dựng: dùng --video <file>')
+        if not os.path.exists(srt): sys.exit('thiếu SRT cuối: dùng --srt <file> (mặc định data/fixed.srt)')
+        caps = m.chunks(m.read_srt(srt), a.words); out = os.path.join(d, 'out', '%s_%s_short.mp4' % (a.so, _slug(c['channel'])))
+        m.burn(vid, caps, out, logo=None if a.no_logo else (os.path.expanduser(c['logo']) if c.get('logo') else None), logo_opacity=float(c.get('logo_opacity', 0.35)),
+               font=c.get('short_font'), work=os.path.join(d, 'data'), size=a.size, cap_y=a.cap_y)
+        p, errs = m.check(out)
+        print(json.dumps({'file': out, 'khung': '%sx%s' % (p['w'], p['h']), 'giay': round(p['dur'], 1), 'cau_phu_de': len(caps), 'loi': errs}, ensure_ascii=False))
+        if errs: sys.exit(1)
+        return
+    d, v = _svid(a.so); sid = a.so
+    if act == 'render':
+        try: import PIL  # noqa
+        except ImportError:
+            vpy = next((x for x in (os.path.join(H, 'venv', 'bin', 'python'), os.path.expanduser('~/.vox-total/venv/bin/python')) if os.path.exists(x)), None)
+            if vpy and os.path.abspath(sys.executable) != os.path.abspath(vpy): os.execv(vpy, [vpy] + sys.argv)
+            sys.exit('cần Pillow: chạy studio.py install-env')
+        st = json.load(open(os.path.join(d, 'gates.json'), encoding='utf-8'))
+        if 'short_doan' not in st: sys.exit('chưa duyệt đoạn lấy (gate short_doan)')
+        if a.layout: v['layout'] = a.layout
+        if a.focus is not None: v['focus'] = a.focus
+        json.dump(v, open(os.path.join(d, 'VIDEO.json'), 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
+        cues = m.read_srt(os.path.join(d, 'data', 'doan.srt')); caps = m.chunks(cues, a.words)
+        out = os.path.join(d, 'out', 'short.mp4')
+        m.render(v['nguon_mp4'], v['doan']['start'], v['doan']['end'], caps, out, layout=v.get('layout', 'blur'), focus=v.get('focus', 0.5),
+                 logo=None if a.no_logo else (os.path.expanduser(c['logo']) if c.get('logo') else None), logo_opacity=float(c.get('logo_opacity', 0.35)),
+                 font=c.get('short_font'), work=os.path.join(d, 'data'), size=a.size)
+        p, errs = m.check(out)
+        print(json.dumps({'file': out, 'khung': '%sx%s' % (p['w'], p['h']), 'giay': round(p['dur'], 1), 'cau_phu_de': len(caps), 'loi': errs}, ensure_ascii=False))
+        if errs: sys.exit(1)
+        _slib_set(c, sid, **{'Trạng thái': 'Đã dựng'}); return
+    if act == 'finish':
+        st = json.load(open(os.path.join(d, 'gates.json'), encoding='utf-8'))
+        for g in ('short_doan', 'short_rendered', 'short_preview'):
+            if g not in st: sys.exit('chưa duyệt cổng %s' % g)
+        out = os.path.join(d, 'out', 'short.mp4'); p, errs = m.check(out)
+        if errs: sys.exit('Short chưa đạt chuẩn: ' + '; '.join(errs))
+        dest = _short_dest(c, sid); os.makedirs(dest, exist_ok=True); name = '%s_%s' % (sid, _slug(c['channel']))
+        loc = c.get('subtitle_locale') or {'vi': 'vi_VN', 'en': 'en_US'}.get(c.get('language', ''), (c.get('language', 'xx') + '_XX'))
+        items = [(out, name + '_short.mp4'), (os.path.join(d, 'data', 'doan.srt'), '%s.%s.srt' % (name, loc))]
+        if os.path.exists(os.path.join(d, 'metadata.md')): items.append((os.path.join(d, 'metadata.md'), sid + '_metadata.md'))
+        if os.path.exists(os.path.join(d, 'tags.txt')): items.append((os.path.join(d, 'tags.txt'), sid + '_tags.txt'))
+        for f in sorted(glob.glob(os.path.join(d, 'thumb', '*.png'))): items.append((f, '%s_%s' % (sid, os.path.basename(f))))
+        res = []
+        for src, nm in items:
+            tgt = os.path.join(dest, nm)
+            if os.path.exists(tgt) and _sha(tgt) != _sha(src): sys.exit('%s đã có và khác nội dung: hỏi người dùng trước khi ghi đè' % tgt)
+            shutil.copy2(src, tgt); res.append({'file': nm, 'khop': _sha(tgt) == _sha(src)})
+        ok = all(r['khop'] for r in res); print(json.dumps({'giao_hang': dest, 'files': res, 'all_match': ok}, ensure_ascii=False, indent=2))
+        if not ok: sys.exit(1)
+        st['short_exported'] = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': 'agent', 'note': '%d file khớp byte' % len(res)}
+        json.dump(st, open(os.path.join(d, 'gates.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+        _slib_set(c, sid, **{'Trạng thái': 'Sẵn sàng đăng', 'Tiêu đề Short': a.title, 'Video output': os.path.basename(_short_base(c)) + '/' + sid})
+        if not a.keep:
+            trash = os.path.expanduser('~/.Trash') if sys.platform == 'darwin' else os.path.expanduser('~/.local/share/Trash/files'); os.makedirs(trash, exist_ok=True)
+            tgt = os.path.join(trash, '%s-%s-%s' % (sid, _slug(c['channel']), datetime.datetime.now().strftime('%Y%m%d-%H%M%S')))
+            shutil.move(d, tgt); print('đã chuyển thư mục làm việc vào Thùng rác: ' + tgt)
+        return
+    if act == 'library':
+        _slib_set(c, sid, **{'Trạng thái': a.status, 'Tiêu đề Short': a.title, 'Link Short': a.url, 'Ghi chú': a.note, '_by_user': a.by == 'user'}); return
+
+def cmd_short_library(a):
+    c = load()
+    if a.action == 'template':
+        print(json.dumps({'tab': 'Thư viện Short', 'hang_tieu_de': 1, 'cot': SLIB_COLS, 'trang_thai': SHORT_STATUSES,
+                          'chi_nguoi_dung_ghi': ['Đã đăng'],
+                          'quy_tac': ['Tìm cột theo TÊN ở hàng 1; "Mã Short" dạng <mã video chính>-S<k> (vd 005-S1)',
+                                      'Cột "Video chính" + "Ghi chú video chính" cho biết Short lấy từ video nào, đoạn nào',
+                                      'Cột "Video output" trỏ tới thư mục N.3 - Short <kênh>/<mã Short>']}, ensure_ascii=False, indent=2)); return
+    if a.action == 'init':
+        if c.get('short_library_sheet'): print(json.dumps({'sheet': c['short_library_sheet'], 'ghi_chu': 'đã có Sheet Short'}, ensure_ascii=False)); return
+        f = _slib_path(c); existed = os.path.exists(f)
+        if not existed: _slib_write(f, [])
+        print(json.dumps({'file': f, 'created': not existed, 'goi_y': 'kênh dùng Google Sheet: tải file CSV này lên thư mục kênh dạng Google Sheet tên "00 Thư viện Short %s" rồi studio.py set short_library_sheet=<ID>' % c.get('channel', '')}, ensure_ascii=False)); return
+    f = _slib_path(c)
+    print(json.dumps({'file': c.get('short_library_sheet') or f, 'rows': _slib_read(f) if not c.get('short_library_sheet') else 'đọc bằng công cụ Google Sheets'}, ensure_ascii=False, indent=2))
 
 def main():
     p = argparse.ArgumentParser(); p.add_argument('--channel', help='chạy cho kênh này thay vì kênh đang dùng'); sp = p.add_subparsers(dest='cmd', required=True)
@@ -944,6 +1251,12 @@ def main():
     sp.add_parser('install-env').set_defaults(f=cmd_install_env)
     sp.add_parser('style-path').set_defaults(f=cmd_style_path)
     s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.add_argument('--external', action='store_true'); s.set_defaults(f=cmd_gate)
+    s = sp.add_parser('short'); s.add_argument('action', choices=['new', 'cut', 'plan', 'list', 'render', 'finish', 'library', 'burn']); s.add_argument('so', help='new/cut/plan/list: mã video chính; còn lại: mã Short (vd 005-S1)')
+    s.add_argument('--start'); s.add_argument('--end'); s.add_argument('--goc', help='new: góc kể / ý chính của Short'); s.add_argument('--chinh-script', help='new: kịch bản chốt của video chính nếu không tự tìm được'); s.add_argument('--cap-y', type=int, default=1250); s.add_argument('--video', help='video chính (mặc định tự tìm)'); s.add_argument('--srt'); s.add_argument('--auto', choices=['on', 'off'])
+    s.add_argument('--layout', choices=['blur', 'crop']); s.add_argument('--focus', type=float, help='crop: tiêu điểm ngang 0..1'); s.add_argument('--long', action='store_true'); s.add_argument('--no-snap', action='store_true')
+    s.add_argument('--chinh-title'); s.add_argument('--chinh-link'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--status'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent')
+    s.add_argument('--words', type=int, default=6, help='số từ tối đa mỗi mảnh phụ đề'); s.add_argument('--size', type=int, default=68); s.add_argument('--no-logo', action='store_true'); s.add_argument('--keep', action='store_true'); s.set_defaults(f=cmd_short)
+    s = sp.add_parser('short-library'); s.add_argument('action', choices=['template', 'init', 'list']); s.set_defaults(f=cmd_short_library)
     s = sp.add_parser('style-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_style_check)
     s = sp.add_parser('new-video'); s.add_argument('--day-du', action='store_true', help='kênh mặc định clone nhanh nhưng video này làm đầy đủ'); s.add_argument('--clone', metavar='VIDEO_GOC', help='clone nhanh: link hoặc file video gốc (bắt buộc khi clone)'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)

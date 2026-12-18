@@ -230,6 +230,53 @@
       "label": "Đồng ý dọn thư mục làm việc",
       "auto_type": "agent",
       "escalate_if": "export_verified chưa duyệt, hoặc bản chạy thử (archive không --yes) cho thấy thư mục làm việc có file không nằm trong gói nguồn mà cũng chưa có trong thư mục giao hàng"
+    },
+    {
+      "id": "short_doan",
+      "skill": "short",
+      "type": "user",
+      "auto_type": "agent",
+      "label": "Chọn đoạn lấy từ video chính (bắt đầu/kết thúc ở ranh giới câu, 20–59 giây, có móc mở đầu)",
+      "requires": [
+        "data/doan.srt"
+      ],
+      "after": [],
+      "escalate_if": "đoạn lấy phần nội dung nhạy cảm hoặc nhân vật thật chưa rõ trạng thái pháp lý; đoạn bị cắt khỏi ngữ cảnh làm sai nghĩa; không có câu nào đủ làm móc mở đầu"
+    },
+    {
+      "id": "short_rendered",
+      "skill": "short",
+      "type": "agent",
+      "label": "Short dựng xong, đạt chuẩn 1080x1920, ≤ 59 giây, có âm thanh",
+      "requires": [
+        "out/short.mp4"
+      ],
+      "after": [
+        "short_doan"
+      ],
+      "escalate_if": "studio.py short render báo lỗi sau 2 lần sửa; chữ phụ đề tràn khung hoặc che mặt/chữ gốc trên hình"
+    },
+    {
+      "id": "short_preview",
+      "skill": "short",
+      "type": "user",
+      "label": "Người dùng xem bản Short và đồng ý",
+      "requires": [
+        "out/short.mp4"
+      ],
+      "after": [
+        "short_rendered"
+      ]
+    },
+    {
+      "id": "short_exported",
+      "skill": "short",
+      "type": "agent",
+      "label": "Short đã chép vào thư mục N.3, khớp từng byte",
+      "after": [
+        "short_preview"
+      ],
+      "escalate_if": "tên file trùng với file khác nội dung"
     }
   ]
 }
