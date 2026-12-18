@@ -441,6 +441,11 @@ def _deliverables(c, d, so):
         if os.path.exists(os.path.join(d, rel)): items.append((os.path.join(d, rel), os.path.join(DOCS, nm)))
     return items
 
+def cmd_docs_dir(a):
+    """Thư mục tài liệu của video (kịch bản, chọn cụm, bảng cảnh, prompt Flow, phương án thumbnail): <thư mục xuất của video>/Tài liệu. Tạo nếu chưa có."""
+    c = load(); d = os.path.join(_dest(c, a.so), DOCS); os.makedirs(d, exist_ok=True)
+    print(d)
+
 def cmd_export(a):
     c = load(); d = _vdir(a.so); dest = _dest(c, a.so); os.makedirs(dest, exist_ok=True)
     rows = []
@@ -1256,6 +1261,7 @@ def main():
     s.add_argument('--layout', choices=['blur', 'crop']); s.add_argument('--focus', type=float, help='crop: tiêu điểm ngang 0..1'); s.add_argument('--long', action='store_true'); s.add_argument('--no-snap', action='store_true')
     s.add_argument('--chinh-title'); s.add_argument('--chinh-link'); s.add_argument('--title'); s.add_argument('--url'); s.add_argument('--status'); s.add_argument('--note'); s.add_argument('--by', choices=['user', 'agent'], default='agent')
     s.add_argument('--words', type=int, default=6, help='số từ tối đa mỗi mảnh phụ đề'); s.add_argument('--size', type=int, default=68); s.add_argument('--no-logo', action='store_true'); s.add_argument('--keep', action='store_true'); s.set_defaults(f=cmd_short)
+    s = sp.add_parser('docs-dir'); s.add_argument('so'); s.set_defaults(f=cmd_docs_dir)
     s = sp.add_parser('short-library'); s.add_argument('action', choices=['template', 'init', 'list']); s.set_defaults(f=cmd_short_library)
     s = sp.add_parser('style-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_style_check)
     s = sp.add_parser('new-video'); s.add_argument('--day-du', action='store_true', help='kênh mặc định clone nhanh nhưng video này làm đầy đủ'); s.add_argument('--clone', metavar='VIDEO_GOC', help='clone nhanh: link hoặc file video gốc (bắt buộc khi clone)'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)

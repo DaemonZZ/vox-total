@@ -17,8 +17,8 @@ Hỏi lần lượt (AskUserQuestion, mỗi lượt vài câu), rồi ghi bằng
       ```
       <thư mục gốc>/N - <Kênh>/
         N.0 - Thông tin kênh        ← logo, mô tả kênh, ảnh bìa (bỏ qua nếu kênh đã có thư mục N.0)
-        N.1 - Kịch bản
-        N.2 - Video <Kênh>          ← mỗi video một thư mục <số>/ (video, phụ đề, thumbnail, Ảnh, music, Tài liệu)
+        N.1 - Kịch bản              ← chỉ tài liệu CHUNG của kênh (quy trình, kho chủ đề, sổ tay, thư viện)
+        N.2 - Video <Kênh>          ← mỗi video một thư mục <số>/ (video, phụ đề, thumbnail, Ảnh, music, Tài liệu: MỌI Doc của video đó, kể cả kịch bản và bảng cảnh gửi duyệt)
         N.3 - Short <Kênh>
         CLAUDE-kenh.md              ← quy tắc riêng của kênh
         Thư viện <Kênh>.csv         ← bảng thư viện video, có sẵn dòng mẫu

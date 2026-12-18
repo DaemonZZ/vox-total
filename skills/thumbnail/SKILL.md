@@ -38,3 +38,6 @@ Khi `studio.py auto <id>` ra `on`: làm xong bước/giai đoạn này thì **t�
 
 ## Short (khi `VIDEO.json` có `short: true`)
 Chỉ làm **ảnh dọc 1080×1920**: `thumbnail_portrait_text.png` và `thumbnail_portrait_notext.png`, không làm ảnh ngang. Ba phương án A/B/C và các cổng như thường; bố cục theo khung dọc: chủ thể ở nửa trên, chữ lớn ≤ 4 từ, **đáy 18 %, cạnh phải 12 %, đỉnh 10 % để trống** (tiêu đề và nút của nền tảng che vùng đó). Ảnh bìa nên cùng khung hình mạnh nhất của móc mở đầu.
+
+## Where the documents go
+The option sheet / prompts Doc for the user is created in `studio.py docs-dir <id>` (the video's `Tài liệu` folder), not loose in `N.1 - Kịch bản`.
