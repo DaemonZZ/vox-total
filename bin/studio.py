@@ -10,7 +10,7 @@ KEYS = {'work_dir','subtitle_locale','channel','host','language','voice_style','
 DEFAULT = {'logo_corner':'top-right','logo_opacity':0.35,'storage':'local','voice_speed':1.0,'style':'lemo-hon-hop',
            'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5',
            # phân việc theo model (người dùng chốt 18/12/2026): chấm độc lập, thiết kế (bảng cảnh, ý thumbnail), soi video, cảnh khó, việc cơ học
-           'model_review':'claude-fable-5-2','model_design':'claude-opus-5-5','model_qa':'claude-opus-5-5','model_hard':'claude-opus-5-5','model_mech':'claude-haiku-5-5','effort_script':'max'}
+           'model_review':'claude-fable-5-2','model_design':'claude-opus-5-5','model_qa':'claude-opus-5-5','model_hard':'claude-opus-5-5','model_mech':'claude-haiku-5-5','effort_script':'high'}
 
 # Nhiều kênh: config.json = {version, active, channels:{tên: cấu hình phẳng}} + bản sao phẳng của kênh đang dùng ở gốc (để bản plugin cũ vẫn đọc được).
 FORCE = [None]   # kênh chọn cho lần chạy này (--channel, hoặc suy từ số video)
