@@ -29,6 +29,9 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 ## Nhịp giữ chân (tùy chọn, mặc định tắt)
 `studio.py retention-check on` bật cho kênh đang chọn: dàn ý phải có bảng nhịp và nhãn, `check_retention.py` đo vị trí đáp án, mở đầu, con số mới, ví von, lời mời đăng ký; cổng dàn ý, đánh giá và chốt kịch bản bị chặn khi còn lỗi. Ngưỡng và mẫu câu nằm ở `style.json` → `retention`. Sau khi đăng: `studio.py --channel "<kênh>" retention 001 --avg-view-pct 30 --avg-view-sec 298 [--drops 123,310] --notes "…"`; ba mục gần nhất được nhắc khi viết kịch bản mới. Kiểm thử: `python3 -m unittest discover tests`.
 
+## Dấu hiệu văn máy
+Ở bước chấm và sửa kịch bản, `check_ai_signs.py` đếm khuôn câu lặp quá dày, nhịp câu đều và khuôn đã dùng ở 3 video gần nhất; người chấm đọc thêm theo `skills/script/references/ai-signs.md`. Chỉ nhắc xem lại, không chặn cổng, không chấm phần trăm. Theo công tắc `style-check`; kênh chỉnh ở `style.json` → `ai_signs`.
+
 ## Dữ liệu người dùng (không nằm trong repo)
 - Hồ sơ kênh: `~/.vox-total/config.json`; khóa API: `~/.vox-total/secrets.env` (quyền 600).
 - Video đang làm nằm ở `work_dir` (local); thành phẩm nằm ở `storage_dir` (Drive hoặc local) do người dùng chọn lúc setup. Repo chỉ chứa mã, quy trình, phong cách, mẫu.

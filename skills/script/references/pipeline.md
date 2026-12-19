@@ -29,11 +29,12 @@ The outline also carries the block in `templates/nhip-giu-chan.md`. All of it is
 - One part at a time. After each: syllable count vs budget (running total), checker output, list of facts "to verify in step 7", the jokes used.
 - Opening: highest-stakes concrete scene first, then the promise and the refrain. Ending: answer the refrain, retell the video in a few sentences, one comment question as the call to action. A soft subscribe line belongs only at the end of the opening (with retention on: inside `subscribe_window_sec` instead) and only when `style.json` → `cta` asks for it; keep it to one or two sentences in the story's own voice, never a stock "like and subscribe".
 - Retention on: after each part run `check_retention.py p0.txt … pN.txt --style <style.json> --outline 04_outline.md --planned-min <minutes>` (parts in order; a beat whose deadline is not reached yet is not an error). Fix every ERROR before the next part.
+- Read `ai-signs.md` once before the first part and use those moulds sparingly. Do not run its checker or polish for it here: density only shows on the whole text (step 6).
 - Every paragraph has at least one conversational sentence. No two consecutive paragraphs open the same way.
 - Read-aloud test: if a sentence needs a breath in the middle of a clause, split or rejoin it.
 
 ## Step 6: review
-See `review.md`. Each round produces a numbered list of changes with paragraph numbers; apply, re-run the checker, keep the old version, log the score. The last round is independent (`06_review_independent.md`), run by a fresh subagent.
+See `review.md`. Each round produces a numbered list of changes with paragraph numbers; apply, re-run the checker, keep the old version, log the score. **AI-signs pass** (`ai-signs.md`): after the self-review fixes are merged and before the independent round, run `check_ai_signs.py <latest merged text> --style <style.json> --video <id>`, read the text once for the items only a reviewer can see, rewrite or keep each with a reason, and log the table in the latest `06_review_vN.md`. Then re-run the checkers. The last round is independent (`06_review_independent.md`), run by a fresh subagent.
 
 ## Step 8: lock
-Copy the last merged version to `08_final.txt`, run the checker once more on the whole text (0 errors; retention on: `check_retention.py 08_final.txt` too, its minute marks are estimates until the SRT exists), append the notebook entry, tell the user the syllable count and estimated runtime.
+Copy the last merged version to `08_final.txt`, run the checker once more on the whole text (0 errors; `check_ai_signs.py` too, because step 7 may have added sentences: handle only what is new, and have any rewritten sentence re-checked against `09_factcheck.md`; retention on: `check_retention.py 08_final.txt` too, its minute marks are estimates until the SRT exists), append the notebook entry, tell the user the syllable count and estimated runtime.

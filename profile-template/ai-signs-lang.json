@@ -1,0 +1,48 @@
+{
+  "_note": "Khuôn câu và từ hay lộ văn máy, theo ngôn ngữ, cho check_ai_signs.py. Mỗi dấu hiệu: name (tên in ra), max (số lần cho phép trong 10 phút đọc), re (biểu thức chính quy). Kênh sửa phần của mình trong style.json -> ai_signs (off, max, extra), không sửa file này. Danh sách là gợi ý để đọc lại, không phải bằng chứng câu do máy viết.",
+  "vi": {
+    "units": "words",
+    "units_per_min": 250,
+    "signs": {
+      "khong_phai_ma_la": {"name": "không phải X mà là Y", "max": 2, "re": ["(?:không|chẳng|đâu) (?:phải|đơn thuần|đơn giản)\\b[^.?!]{1,70}?(?<!vậy )(?<!thế )\\bmà (?:là|chính)\\b", "(?:không|chẳng) phải[^.?!]{2,70}\\.\\s+(?:mà |đó |đấy |nó )?(?:là|chính là)\\b"]},
+      "khong_chi_ma_con": {"name": "không chỉ X mà còn Y", "max": 1, "re": ["(?:không|chẳng) (?:chỉ|những)\\b[^.?!]{1,90}?\\bmà (?:còn|cả)\\b"]},
+      "nghe_thi_nhung": {"name": "nghe thì X nhưng Y", "max": 1, "re": ["\\b(?:nghe|nhìn|trông) (?:thì|có vẻ|qua)\\b[^.?!]{1,60}\\bnhưng\\b"]},
+      "nghia_la": {"name": "giải thích lại (nghĩa là, tức là, nói cách khác)", "max": 3, "re": ["(?<!có )\\b(?:nghĩa là|tức là|nói cách khác|nói đơn giản)\\b"]},
+      "hoa_ra": {"name": "lật ý (hóa ra, thật ra, sự thật là)", "max": 3, "re": ["\\b(?:hóa ra|hoá ra|thật ra|thực ra|sự thật là|trên thực tế)\\b"]},
+      "bao_truoc": {"name": "báo trước thay vì kể luôn (điều đáng nói là…)", "max": 1, "re": ["\\b(?:điều|cái|chuyện) (?:đáng nói|đáng chú ý|thú vị|đặc biệt|quan trọng|đáng sợ|trớ trêu|oái oăm|kỳ lạ)[^.?!]{0,25}? (?:là|ở chỗ|nằm ở)\\b", "\\bđáng chú ý,"]},
+      "y_nghia_to_tat": {"name": "tự khen ý nghĩa (minh chứng, đóng vai trò, dấu ấn…)", "max": 1, "re": ["\\b(?:minh chứng|đóng vai trò|không thể phủ nhận|không thể thiếu|bức tranh toàn cảnh|bước ngoặt|để lại dấu ấn|mở ra (?:một )?(?:kỷ nguyên|chương|cánh cửa)|đáng kinh ngạc|then chốt|định hình|góp phần|sâu sắc|đầy ý nghĩa)\\b", "\\bhành trình (?:đầy|của sự|khám phá|tìm)"]},
+      "ket_sao": {"name": "câu kết bài học chung chung", "max": 1, "re": ["\\b(?:suy cho cùng|tóm lại|nhìn rộng ra|xét cho cùng|bài học (?:lớn nhất|rút ra|ở đây)|và đó (?:chính )?là (?:lý do|lúc|khoảnh khắc|cách))\\b"]},
+      "nguon_mo_ho": {"name": "nguồn mơ hồ (nhiều chuyên gia cho rằng…)", "max": 0, "re": ["\\b(?:nhiều|các|giới) (?:chuyên gia|nhà nghiên cứu|nhà khoa học) (?:đều )?(?:cho rằng|tin rằng|nhận định|khẳng định)\\b", "\\b(?:nhiều người|người ta) (?:cho rằng|tin rằng)\\b", "\\bnhiều nghiên cứu (?:cho thấy|chỉ ra)\\b"]},
+      "mo_bai_sao": {"name": "mời tưởng tượng, bạn có biết", "max": 2, "re": ["\\b(?:hãy|thử) (?:thử )?(?:tưởng tượng|hình dung)\\b", "\\b(?:bạn|các bạn) có biết\\b"]},
+      "gach_ngang": {"name": "gạch ngang dài", "max": 0, "re": ["[—–]"]}
+    }
+  },
+  "ja": {
+    "units": "chars",
+    "units_per_min": 320,
+    "signs": {
+      "dewa_naku": {"name": "XではなくY", "max": 3, "re": ["(?:では|じゃ)なく[、て]", "というより(?:も|は)?、"]},
+      "dake_de_naku": {"name": "XだけでなくYも", "max": 1, "re": ["(?:だけ|ばかり)で(?:は)?なく"]},
+      "tsumari": {"name": "言い直し(つまり、要するに)", "max": 3, "re": ["つまり", "要するに", "言い換えれば", "言いかえると"]},
+      "jitsuwa": {"name": "種明かし(実は、実際には)", "max": 3, "re": ["実は", "じつは", "実際には"]},
+      "yokoku": {"name": "予告だけの文(注目すべきは、興味深いのは)", "max": 1, "re": ["(?:注目すべき|興味深い|面白い|大切な|重要な)(?:の|こと|点)は"]},
+      "igi": {"name": "意義の自画自賛(物語っています、欠かせない)", "max": 1, "re": ["物語って", "欠かせない", "重要な役割", "大きな意味を持", "浮き彫り", "と言っても過言ではありません"]},
+      "ketsuron": {"name": "決まり文句の締め(と言えるでしょう)", "max": 2, "re": ["(?:と|とも)(?:言|い)える(?:でしょう|かもしれません)", "のではないでしょうか", "ということなのです"]},
+      "aimai_shutten": {"name": "ぼんやりした出典(専門家によると)", "max": 0, "re": ["(?:多くの|一部の)?(?:専門家|研究者)(?:によ(?:ると|れば)|は(?:指摘|述べ))", "(?:多くの|さまざまな)研究(?:によ|が示)"]},
+      "dash": {"name": "ダッシュ", "max": 0, "re": ["[—―–]+"]}
+    }
+  },
+  "en": {
+    "units": "words",
+    "units_per_min": 150,
+    "signs": {
+      "not_x_but_y": {"name": "not X, but Y", "max": 1, "re": ["\\b(?:is|was|are|were)(?:n't| not) (?:just |about |merely |simply )?[^.?!]{1,60}?[,;.] ?(?:but|it's|it is|it was|they're)\\b"]},
+      "not_only": {"name": "not only X but also Y", "max": 1, "re": ["\\bnot (?:only|just|merely)\\b[^.?!]{1,90}?\\bbut\\b"]},
+      "announce": {"name": "announcing instead of telling", "max": 1, "re": ["\\b(?:here's the thing|here's the kicker|what's (?:interesting|striking|remarkable) is|it's worth noting|importantly,|notably,)"]},
+      "significance": {"name": "inflated significance", "max": 1, "re": ["\\b(?:testament to|pivotal|tapestry|underscor\\w+|showcas\\w+|vibrant|delv\\w+|game[- ]changer|landscape of|plays? a (?:key|crucial|vital) role)\\b"]},
+      "closer": {"name": "stock closing", "max": 1, "re": ["\\b(?:at the end of the day|ultimately,|in conclusion|in the end,)"]},
+      "vague_source": {"name": "vague source", "max": 0, "re": ["\\b(?:many|some|most) (?:experts|researchers|scientists|critics) (?:say|believe|argue|agree)\\b", "\\bstudies (?:show|suggest)\\b"]},
+      "dash": {"name": "long dash", "max": 1, "re": ["[—–]"]}
+    }
+  }
+}

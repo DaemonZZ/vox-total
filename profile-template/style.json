@@ -22,6 +22,16 @@
   "sensitive": {},
   "ordinal_openers": "^(đầu tiên|thứ (hai|ba|tư|năm)|cuối cùng|một là|hai là)",
   "conversational_regex": "\\b(nhé|đấy|chứ|ấy|thôi|luôn|cơ|bạn|đâu)\\b",
+  "ai_signs": {
+    "enabled": true,
+    "off": [],
+    "max": {},
+    "extra": {},
+    "recent_videos": 3,
+    "rhythm_min": 0.25,
+    "rhythm_min_sentences": 25,
+    "note": "Đếm khuôn câu hay lộ văn máy, chỉ nhắc xem lại. off: mã dấu hiệu bỏ qua; max: {mã: số lần trong 10 phút}; extra: {mã: {name, max, re: [...]}}. Mã mặc định: profile-template/ai-signs-lang.json của plugin."
+  },
   "style_refs": [],
   "cta": {
     "end_comment": true,

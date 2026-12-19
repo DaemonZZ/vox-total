@@ -31,6 +31,10 @@ Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final
 ## Style check toggle (per channel)
 `studio.py style-check` prints `on`/`off`; `style-check on|off` changes it (asked once in `/vox-total:setup`, gate `style_check_choice`). When off, skip the checker in step 5 and 8 and say so in the part report; voice rules in `voice.md` still apply.
 
+## AI-signs check (dấu hiệu văn máy)
+Catches sentence moulds that repeat too often, even sentence rhythm, and moulds carried over from the last 3 videos. **The main pass is in step 6**, on the merged text after the self-review fixes and before the independent round; step 5 only reads the list, step 8 re-scans. List and rules: `references/ai-signs.md`.
+`python3 ~/.vox-total/plugin/skills/script/check_ai_signs.py <draft…> --style <style.json> [--video <id>]` prints REVIEW lines only and never blocks a gate, so it adds no question for the user: rewrite each one or write the reason it stays in the review file. The machine part follows the style-check toggle (or `style.json` → `ai_signs.enabled`); when it is off, the reviewer still does the reading part. Channel adjustments: `ai_signs.off`, `max`, `extra`. Never paste a script into an online AI detector.
+
 ## Retention check (per channel, off by default)
 `studio.py retention-check` prints `on`/`off`; `retention-check on|off` changes it (asked once in `/vox-total:setup`). It is independent of the style check: a channel may have one without the other. When on:
 - Thresholds and phrase lists live in `style.json` → `retention`; the channel edits them there.
@@ -56,7 +60,7 @@ Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final
 | 3 | Style analysis: what to learn from the source or from top videos (structure, not sentences) | `03_style_analysis.md` | |
 | 4 | Outline: lens, refrain, seeds planted/paid off, tone map, syllable budget, open questions | `04_outline.md` | [User; auto on: agent] approve outline + answer questions |
 | 5 | Draft part by part (`p0.txt`…), run the checker after each | `pN.txt` | agent gate `part:N` (escalates per `gates.json`) |
-| 6 | Merge + expert review rounds (score, concrete fixes), last round by an independent reviewer | `05_merged_v1.txt`, `06_review_vN.md`, `06_review_independent.md` | agent gate `review_decision` |
+| 6 | Merge + expert review rounds (score, concrete fixes), then the AI-signs pass, last round by an independent reviewer | `05_merged_v1.txt`, `06_review_vN.md`, `06_review_independent.md` | agent gate `review_decision` |
 | 7 | Fact-check every number, case, law; record sources and legal status | `09_factcheck.md` | |
 | 8 | Final | `08_final.txt` | [User] lock |
 

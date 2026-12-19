@@ -282,6 +282,17 @@ def _ret():
     sp = importlib.util.spec_from_file_location('check_retention', os.path.join(ROOT, 'skills', 'script', 'check_retention.py'))
     m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
 
+def _log_signs(d, so):
+    """Chốt kịch bản xong: ghi số lần dùng từng khuôn câu vào <văn phong kênh>/khuon_cau.json để video sau so. Lỗi ở đây không được làm hỏng việc chốt."""
+    import importlib.util, datetime
+    try:
+        sf = os.path.join(_style_dir(load()), 'style.json'); f = os.path.join(d, 'script', '08_final.txt')
+        if _vmeta(d).get('short') or not os.path.exists(sf) or not os.path.exists(f): return
+        sp = importlib.util.spec_from_file_location('check_ai_signs', os.path.join(ROOT, 'skills', 'script', 'check_ai_signs.py'))
+        m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); c = m.config(sf)
+        if c['on']: m.record(m.read(f), c, os.path.join(os.path.dirname(sf), 'khuon_cau.json'), os.path.basename(os.path.normpath(d)), datetime.datetime.now().isoformat(timespec='seconds'))
+    except Exception as e: print('CẢNH BÁO: chưa ghi được nhật ký khuôn câu (%s); cổng vẫn đã duyệt' % e, file=sys.stderr)
+
 def _latest(d, pat):
     """File mới nhất theo số _vN trong tên (không có số = 1)."""
     fs = glob.glob(os.path.join(d, 'script', pat))
@@ -356,6 +367,7 @@ def cmd_gate(a):
     elif a.action == 'reset':
         st.pop(a.gate, None)
     json.dump(st, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2); print(a.action, a.gate)
+    if a.action == 'approve' and a.gate == 'script_locked': _log_signs(d, a.so)
     if a.action == 'approve' and hook: _lib_hook(a.so, hook)
 
 def cmd_style_check(a):
