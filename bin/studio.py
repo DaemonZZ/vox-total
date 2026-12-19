@@ -6,9 +6,11 @@ H = os.path.expanduser(os.environ.get('VOX_TOTAL_HOME') or '~/.vox-total')
 CFG, SEC = os.path.join(H, 'config.json'), os.path.join(H, 'secrets.env')
 KEYS = {'work_dir','subtitle_locale','channel','host','language','voice_style','logo','logo_corner','logo_opacity','storage','storage_dir',
         'voice_provider','voice_id','voice_speed','image_provider','animation_provider','music_provider','style',
-        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build','kieu_video','thumb_style','short_library_sheet','short_library_path','short_font'}
+        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build','model_review','model_design','model_qa','model_hard','model_mech','effort_script','kieu_video','thumb_style','short_library_sheet','short_library_path','short_font'}
 DEFAULT = {'logo_corner':'top-right','logo_opacity':0.35,'storage':'local','voice_speed':1.0,'style':'lemo-hon-hop',
-           'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5'}
+           'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5',
+           # phân việc theo model (người dùng chốt 18/12/2026): chấm độc lập, thiết kế (bảng cảnh, ý thumbnail), soi video, cảnh khó, việc cơ học
+           'model_review':'claude-fable-5-2','model_design':'claude-opus-5-5','model_qa':'claude-opus-5-5','model_hard':'claude-opus-5-5','model_mech':'claude-haiku-5-5','effort_script':'max'}
 
 # Nhiều kênh: config.json = {version, active, channels:{tên: cấu hình phẳng}} + bản sao phẳng của kênh đang dùng ở gốc (để bản plugin cũ vẫn đọc được).
 FORCE = [None]   # kênh chọn cho lần chạy này (--channel, hoặc suy từ số video)
@@ -99,7 +101,7 @@ def cmd_add_channel(a):
     if a.copy_from:
         if a.copy_from not in r['channels']: sys.exit('không có kênh "%s"' % a.copy_from)
         # chỉ chép lựa chọn kỹ thuật (nhà cung cấp, thư mục làm việc, ngôn ngữ), không chép thư mục, thư viện, logo, văn phong của kênh kia
-        for k in ('work_dir', 'language', 'subtitle_locale', 'voice_provider', 'voice_speed', 'image_provider', 'animation_provider', 'music_provider', 'style', 'model_script', 'model_build', 'storage'):
+        for k in ('work_dir', 'language', 'subtitle_locale', 'voice_provider', 'voice_speed', 'image_provider', 'animation_provider', 'music_provider', 'style', 'model_script', 'model_build', 'model_review', 'model_design', 'model_qa', 'model_hard', 'model_mech', 'effort_script', 'storage'):
             if k in r['channels'][a.copy_from]: base[k] = r['channels'][a.copy_from][k]
     base['channel'] = a.name
     for k, v in DEFAULT.items(): base.setdefault(k, v)
@@ -806,7 +808,7 @@ def cmd_init_tree(a):
 
 # ---- model theo giai đoạn, ghi chú, hoàn tất
 def cmd_model(a):
-    c = load(); k = 'model_script' if a.stage == 'script' else 'model_build'
+    c = load(); k = {'script': 'model_script', 'build': 'model_build', 'review': 'model_review', 'design': 'model_design', 'qa': 'model_qa', 'hard': 'model_hard', 'mech': 'model_mech', 'effort': 'effort_script'}[a.stage]
     print(c.get(k) or DEFAULT[k])
 
 def cmd_note(a):
@@ -1380,7 +1382,7 @@ def main():
     s = sp.add_parser('style-ref'); s.add_argument('action', choices=['list', 'add', 'new', 'shared', 'off', 'on', 'portable']); s.add_argument('path', nargs='?'); s.set_defaults(f=cmd_style_ref)
     sp.add_parser('find-drive').set_defaults(f=cmd_find_drive)
     s = sp.add_parser('init-tree'); s.add_argument('--root', required=True); s.add_argument('--storage', choices=['drive', 'local'], required=True); s.add_argument('--number', type=int); s.add_argument('--create', action='store_true'); s.add_argument('--library'); s.set_defaults(f=cmd_init_tree)
-    s = sp.add_parser('model'); s.add_argument('stage', choices=['script', 'build']); s.set_defaults(f=cmd_model)
+    s = sp.add_parser('model'); s.add_argument('stage', choices=['script', 'build', 'review', 'design', 'qa', 'hard', 'mech', 'effort']); s.set_defaults(f=cmd_model)
     s = sp.add_parser('note'); s.add_argument('so'); s.add_argument('text'); s.set_defaults(f=cmd_note)
     s = sp.add_parser('finish'); s.add_argument('so'); s.add_argument('--title', required=True); s.add_argument('--keyword'); s.add_argument('--minutes'); s.set_defaults(f=cmd_finish)
     sp.add_parser('install-env').set_defaults(f=cmd_install_env)
