@@ -20,6 +20,7 @@ Channel: every `studio.py` command re-reads the session's channel and prints `[k
 Run `studio.py model build` and switch with `set_session_model` if the session runs another model (as in skill `produce`).
 
 ## What this wrapper adds
+- **Title and thumbnail are designed as one pair, before drawing** (`../seo/references/packaging.md`, read it): main keyword from `script/data/seo-keywords.md` (no research yet → do step 1 of skill `seo` first), rivals side by side, the channel's `ctr-log.md`. Each of the three options shows its title and its reason to click. Record the chosen **pair** in the `thumb_concept` note: `B | text: "…" | title: "…" | reason: …`.
 - **Context to give the process:** `studio.py profile`, the channel's `style/voice.md` (host, mascot, official brand identity), the final script `script/08_final.txt`, `script/10_metadata.md` if it exists, assets in `assets/` and `render/img/`.
 - **Image provider:** the channel's common provider (`image_provider` in the profile; `studio.py image <id> --prompt-file … --out thumb/bg`). With `tu-gui` the command returns the instruction: put the prompts in a doc, the user generates and drops the files in `thumb/`; or compose real photos in code (Pillow/OpenCV via `~/.vox-total/venv/bin/python`; helpers `scripts/cutout.py`, `scripts/kcheck.py` for the shrink/gray/grid tests).
 - **Four files per video**, in `thumb/`: `thumbnail_landscape_text.png`, `thumbnail_landscape_notext.png` (1280×720), `thumbnail_portrait_text.png`, `thumbnail_portrait_notext.png` (1080×1920; rebuild the layout for vertical, not a stretched crop; bottom sixth clear of key text). `studio.py finish` delivers them as `<id>_thumbnail_*.png`.
@@ -28,7 +29,7 @@ Run `studio.py model build` and switch with `set_session_model` if the session r
 ## Gates (saved per video; types and auto-mode rules as in skill `script`)
 | Gate | Type | Meaning |
 |---|---|---|
-| `thumb_concept` | **user** | The user picks A, B or C (or mixes). Never draw before this, even in auto mode. |
+| `thumb_concept` | **user** | The user picks A, B or C (or mixes): thumbnail idea **and** its title. Never draw before this, even in auto mode. |
 | `thumb_checks_passed` | **agent** | The process's background gate and finished-image gate both pass with no failing rule. Escalate if something still fails after 3 redraws. |
 | `thumb_approved` | **user** | The user approves the final images. |
 Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice / rule scores>"`. After each step: `studio.py note <id> "<what changed>"`.

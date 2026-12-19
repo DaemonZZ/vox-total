@@ -6,7 +6,7 @@ Tags, title, description and keywords are never written from memory. Research fi
 1. **YouTube autocomplete**: each seed, plus seed + a, b, c… (alphabet) and the question forms (what is / why / how / vs). Record rank in brackets and the date.
 2. **Google autocomplete + "Related searches"** for the same seeds.
 3. **"People also ask" / "Mọi người cũng hỏi"** on Google for the main keyword: questions the video should answer (use them in description and chapters).
-4. **Top 10 YouTube results** for the main keyword: title, channel, views, age, length, what they miss. A gap = a question people type that none answers well.
+4. **Top 10 YouTube results** for the main keyword: title, channel, views, age, length, what they miss, **and their thumbnails** (`so_canh.py` of the youtube-thumbnail skill makes the table and the picture): which images and title patterns repeat, which angle nobody uses. Views also reflect channel size, so a small channel with many views tells more than a big one. A gap = a question people type that none answers well.
 5. **Tags of top videos**: read the tags of 10–45 relevant videos (page source `keywords` meta, a tag tool); count recurring ones.
 6. **Demand and trend**: Google Trends filtered to YouTube Search (or a keyword tool such as vidIQ, TubeBuddy, Ahrefs, Semrush, Keyword Planner when available): relative interest and rising queries. Never call a topic "trending" without source and date.
 7. Optional: viewer comments of the top videos, forum and social questions (Reddit, Facebook groups, Quora) for the real wording viewers use; the channel's own analytics when the user can share them.

@@ -166,7 +166,7 @@
       "id": "thumb_concept",
       "skill": "thumbnail",
       "type": "user",
-      "label": "Chọn phương án thumbnail A/B/C (luôn hỏi, kể cả auto mode, không vẽ trước mốc này)"
+      "label": "Chọn cặp tiêu đề + thumbnail A/B/C (luôn hỏi, kể cả auto mode, không vẽ trước mốc này)"
     },
     {
       "id": "thumb_checks_passed",

@@ -1,6 +1,6 @@
 {
   "name": "vox-total",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "Quy trình làm video YouTube trọn gói cho một kênh: kịch bản (từ ý tưởng hoặc video nguồn) → dựng → thumbnail → SEO → xuất.",
   "author": { "name": "vox-total" },
   "keywords": ["video", "youtube", "script", "thumbnail", "seo"]

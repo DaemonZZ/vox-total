@@ -11,6 +11,7 @@ if not title: err.append('no recommended title found under a Title (or Tiêu đ�
 else:
     n = len(title)
     if n > 70: err.append(f'title {n} chars (>70): {title}')
+    if 60 < n <= 70: rev.append(f'title {n} chars: aim for <= 60, phones cut the rest')
     if k not in title.lower(): err.append('main keyword missing from title')
     elif title.lower().index(k) > n / 2: rev.append('keyword is in the second half of the title')
 d = re.search(r'(?ms)^## [^\n]*(?:[Dd]escription|[Mm]ô tả)[^\n]*\n(.*?)(?=^## |\Z)', t)
@@ -40,8 +41,18 @@ for k, v in need.items():
     body[k] = sec(*v)
     if body[k] is None: err.append(f'missing section: {k}')
     elif not body[k].strip('-–… .') and not (a.short and k == 'Chapters'): err.append(f'empty section: {k}')
-if re.search(r'(?i)(script/|data/|thumb/|\.md\b|\.txt\b|\.csv\b|\.srt\b|~/|/Users/)', t):
+if re.search(r'(?i)(script/|data/|thumb/|\.md\b|\.txt\b|\.csv\b|\.srt\b|~/|/Users/)', re.sub(r'https?://\S+', ' ', t)):
     err.append('the document points to a local file or path (script/, data/, .md, .txt…): it must stand alone, write the content inline')
+# title and thumbnail text should complement, not repeat, each other (packaging.md)
+if title and body.get('Thumbnail text'):
+    stop = set('và là của có cho với ở trong từ thì mà các những một bị được đã đang sẽ này kia ra vào gì sao vì không hay the a of to in is'.split())
+    th = re.sub(r'(?m)^\s*(?:\d+\.|[-•*])\s*', '', re.sub(r'\([^)]*\)', ' ', body['Thumbnail text'])).strip().splitlines()
+    th = (th or [''])[0].lower()
+    if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', th):
+        c = re.sub(r'\W', '', th); w = [c[i:i + 2] for i in range(len(c) - 1)]; tt = re.sub(r'\W', '', title.lower()); hit = [x for x in w if x in tt]
+    else:
+        w = list(dict.fromkeys(x for x in re.findall(r'\w+', th) if x not in stop)); tw = set(re.findall(r'\w+', title.lower())); hit = [x for x in w if x in tw]
+    if w and len(hit) / len(w) > .5: rev.append(f'thumbnail text repeats the title ({len(hit)}/{len(w)} words): make them complement each other')
 hs = body.get('Hashtags')
 if hs:
     tokens = re.findall(r'\S+', re.sub(r'\([^)]*\)', ' ', hs))
