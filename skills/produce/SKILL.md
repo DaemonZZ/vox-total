@@ -38,6 +38,7 @@ Approving `cluster_chosen`, `script_locked`, `voice_ready`, `build_go` or `final
 After `preview_approved`: delete preview/test renders, then hand over to `thumbnail`, `seo`, `publish`.
 
 ## Rules that never bend
+- If the channel's `style.json` has `retention.enabled` and `retention.mobile_first` true: most viewers are on a phone, so on-screen words and numbers are few and large; check a frame shrunk to phone width before `scenes_rendered`.
 - Show every deliverable inside the reply (send the preview file); never ask the user to browse folders.
 - **Auto mode on: one confirmation only**, the storyboard (`storyboard_approved`); then approve `build_go --by agent --note "auto: storyboard approved"` yourself and render, never ask for "dựng đi". **Auto mode off: two separate confirmations before a full render.** First the user approves the storyboard (`storyboard_approved`). Then say the plan in one line and ask them to type "dựng đi"; only that phrase (or a clear equivalent such as "build it") records `build_go --by user`. "Ok" on the table, a silent auto mode, or an earlier message never counts. `scenes_rendered` refuses without `build_go`.
 - The asset table is `data/assets.csv` in the working folder (id, source, license, used in scene). It is temporary: it is not packed and goes to the Trash with the working folder. Rights information goes to `data/credits.csv`, which is kept and delivered.

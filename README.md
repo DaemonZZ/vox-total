@@ -22,9 +22,12 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 | `/vox-total:phong-cach` | Chọn phong cách dựng: Vox cơ bản (giấy cắt dán), Lemo hỗn hợp; `them <mã>` thêm phong cách dựng mới (lưu ở `~/.vox-total/styles/`), `xoa <mã>` |
 | `/vox-total:kich-ban 001` | Giai đoạn 1: kịch bản (bắt buộc trước các giai đoạn sau) |
 | `/vox-total:dung-video 001` | Giai đoạn 2: dựng video (cần kịch bản đã chốt) |
-| `/vox-total:lam-thumbnail 001` | Giai đoạn 3: thumbnail (cần kịch bản đã chốt) |
+| `/vox-total:lam-thumbnail 001` | Giai đoạn 3: thumbnail (cần kịch bản đã chốt); thêm `anh-that` hoặc `anh-ve` để chọn ảnh thật hay ảnh vẽ |
 | `/vox-total:lam-seo 001` | Giai đoạn 4: SEO, chương, tags (cần kịch bản đã chốt) |
 | `/vox-total:giao-hang 001` | Giai đoạn 5: giao hàng, thư viện, dọn dẹp (cần kịch bản đã chốt) |
+
+## Nhịp giữ chân (tùy chọn, mặc định tắt)
+`studio.py retention-check on` bật cho kênh đang chọn: dàn ý phải có bảng nhịp và nhãn, `check_retention.py` đo vị trí đáp án, mở đầu, con số mới, ví von, lời mời đăng ký; cổng dàn ý, đánh giá và chốt kịch bản bị chặn khi còn lỗi. Ngưỡng và mẫu câu nằm ở `style.json` → `retention`. Sau khi đăng: `studio.py --channel "<kênh>" retention 001 --avg-view-pct 30 --avg-view-sec 298 [--drops 123,310] --notes "…"`; ba mục gần nhất được nhắc khi viết kịch bản mới. Kiểm thử: `python3 -m unittest discover tests`.
 
 ## Dữ liệu người dùng (không nằm trong repo)
 - Hồ sơ kênh: `~/.vox-total/config.json`; khóa API: `~/.vox-total/secrets.env` (quyền 600).

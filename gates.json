@@ -5,6 +5,12 @@
       "skill": "setup",
       "type": "user",
       "label": "Bật hay tắt rà soát văn phong cho kênh"
+    },
+    {
+      "id": "retention_choice",
+      "skill": "setup",
+      "type": "user",
+      "label": "Bật hay tắt kiểm nhịp giữ chân (retention) cho kênh"
     }
   ],
   "gates": [

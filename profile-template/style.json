@@ -27,5 +27,26 @@
     "end_comment": true,
     "soft_subscribe_after_opening": "off",
     "note": "soft_subscribe_after_opening: off | flexible (one or two natural sentences woven into the story, no fixed wording) | required"
+  },
+  "retention": {
+    "enabled": false,
+    "hook_seconds": 30,
+    "first_answer_by_sec": 180,
+    "main_answer_by_pct": 45,
+    "new_number_every_sec": [
+      120,
+      180
+    ],
+    "subscribe_window_sec": [
+      240,
+      300
+    ],
+    "max_metaphors": 1,
+    "max_intro_offtopic_sec": 20,
+    "peak_emotion_before_pct": 70,
+    "mobile_first": true,
+    "min_review_score": 7,
+    "scale_with_length": true,
+    "note": "Nhịp giữ chân. Bật/tắt: studio.py retention-check on|off (khi bật, danh sách mẫu câu theo ngôn ngữ kênh được chép vào khối này để kênh sửa). units_per_min: tốc độ đọc đo từ giọng thật."
   }
 }

@@ -6,7 +6,7 @@ H = os.path.expanduser(os.environ.get('VOX_TOTAL_HOME') or '~/.vox-total')
 CFG, SEC = os.path.join(H, 'config.json'), os.path.join(H, 'secrets.env')
 KEYS = {'work_dir','subtitle_locale','channel','host','language','voice_style','logo','logo_corner','logo_opacity','storage','storage_dir',
         'voice_provider','voice_id','voice_speed','image_provider','animation_provider','music_provider','style',
-        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build','kieu_video','short_library_sheet','short_library_path','short_font'}
+        'channel_dir','video_dir','script_dir','short_dir','library_path','library_sheet','channel_no','model_script','model_build','kieu_video','thumb_style','short_library_sheet','short_library_path','short_font'}
 DEFAULT = {'logo_corner':'top-right','logo_opacity':0.35,'storage':'local','voice_speed':1.0,'style':'lemo-hon-hop',
            'animation_provider':'khong','model_script':'claude-opus-5-5','model_build':'claude-sonnet-5-5'}
 
@@ -140,6 +140,8 @@ def cmd_kieu(a):
         c['kieu_video'] = a.value; save(c)
     print(c.get('kieu_video') or 'chưa chọn')
 
+THUMB_STYLE = ('anh-that', 'anh-ve')   # phong cách thumbnail mặc định của kênh; khớp references/phong-cach.md của youtube-thumbnail
+
 def cmd_set(a):
     c = load()
     for kv in a.pairs:
@@ -147,6 +149,7 @@ def cmd_set(a):
         if k not in KEYS: sys.exit(f'khóa cấu hình lạ: {k}')
         if k == 'channel' and c.get('channel') and c['channel'] != v: sys.exit('đang ở kênh "%s": thêm kênh khác bằng studio.py add-channel "%s", không đổi tên bằng set' % (c['channel'], v))
         if k == 'kieu_video' and v not in KIEU: sys.exit('kieu_video chỉ nhận: ' + ', '.join(KIEU))
+        if k == 'thumb_style' and v and v not in THUMB_STYLE: sys.exit('thumb_style chỉ nhận: ' + ', '.join(THUMB_STYLE))
         c[k] = float(v) if k in ('voice_speed','logo_opacity') else v
     for k, v in DEFAULT.items(): c.setdefault(k, v)
     save(c); print('đã lưu', ', '.join(p.split('=')[0] for p in a.pairs))
@@ -241,6 +244,8 @@ def cmd_style_path(a):
     if gone and s.get('style_handbook', True): print('CẢNH BÁO: style_refs trỏ tới file không có: ' + ', '.join(gone), file=sys.stderr)
     if s.get('style_handbook', True) and blank and not [r for r in refs if os.path.exists(r)]:
         print('CẢNH BÁO: voice.md vẫn là mẫu trống và style_refs rỗng: kênh chưa có văn phong. Hỏi người dùng văn phong nằm ở đâu (ghi vào style_refs) hoặc điền voice.md trước khi viết.', file=sys.stderr)
+    les = _ret_lessons(d)
+    if les: print('BÀI HỌC GIỮ CHÂN CẦN TRÁNH (%d video gần nhất):\n%s' % (len(les), '\n'.join(les)), file=sys.stderr)
     print(d)
 
 def _gates():
@@ -268,6 +273,36 @@ def _etype(g, auto):
 
 def _known(gid):
     return any(g['id'] == gid or (g['id'].endswith('*') and gid.startswith(g['id'][:-1])) for g in _gates())
+
+def _ret():
+    """Module máy kiểm nhịp giữ chân (skills/script/check_retention.py)."""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('check_retention', os.path.join(ROOT, 'skills', 'script', 'check_retention.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
+
+def _latest(d, pat):
+    """File mới nhất theo số _vN trong tên (không có số = 1)."""
+    fs = glob.glob(os.path.join(d, 'script', pat))
+    return max(fs, key=lambda f: int((re.findall(r'_v(\d+)\.', os.path.basename(f)) or ['1'])[0])) if fs else None
+
+def _retention_gate(d, gid):
+    """Kênh bật retention: cổng dàn ý, đánh giá, chốt kịch bản chỉ qua khi máy kiểm nhịp không còn lỗi. Tắt, hoặc Short: không làm gì."""
+    if gid not in ('outline_approved', 'review_decision', 'script_locked') or _vmeta(d).get('short'): return
+    sf = os.path.join(_style_dir(load()), 'style.json')
+    if not os.path.exists(sf): return
+    m = _ret()
+    if not m.enabled(sf): return
+    st, r = m.config(sf); of = os.path.join(d, 'script', '04_outline.md'); outline = m.read(of) if os.path.exists(of) else ''; err = []
+    if gid == 'outline_approved': err = m.check_outline(outline, st, r)[0]
+    else:
+        f = _latest(d, '05_merged_v*.txt') if gid == 'review_decision' else os.path.join(d, 'script', '08_final.txt')
+        err = m.check_draft(m.read(f), st, r, outline)['err']
+        if gid == 'review_decision':
+            rv = _latest(d, '06_review_independent*.md')
+            pts = re.findall(r'(?im)^\W*giữ chân\W*?\s*:\W*(\d+(?:[.,]\d+)?)\W*/\s*10\b', m.read(rv))
+            if not pts: err.append('%s chưa có dòng "Giữ chân: X/10"' % os.path.basename(rv))
+            elif float(pts[-1].replace(',', '.')) < r['min_review_score']: err.append('điểm nhóm Giữ chân %s/10, dưới ngưỡng %s (điểm trung bình đạt cũng không qua)' % (pts[-1], r['min_review_score']))
+    if err: sys.exit('chưa thể duyệt %s, nhịp giữ chân chưa đạt:\n- %s\nSửa rồi duyệt lại. Chỉ khi người dùng chủ động chấp nhận: --by user --skip-retention "<lý do>"' % (gid, '\n- '.join(err)))
 
 def _prereq(d, g, gid, st):
     """Chặn duyệt cổng khi thiếu file bắt buộc hoặc cổng trước chưa duyệt."""
@@ -308,8 +343,13 @@ def cmd_gate(a):
             if a.gate != 'script_locked': sys.exit('--external chỉ dùng cho script_locked (kịch bản có sẵn, không đi qua quy trình kịch bản)')
             if a.by != 'user': sys.exit('--external cần người dùng xác nhận: --by user')
             if not os.path.exists(os.path.join(d, 'script', '08_final.txt')): sys.exit('thiếu script/08_final.txt')
-        else: _prereq(d, g, a.gate, st)
+        else:
+            _prereq(d, g, a.gate, st)
+            skip = getattr(a, 'skip_retention', None)
+            if skip and a.by != 'user': sys.exit('--skip-retention cần người dùng quyết: --by user')
+            if not skip: _retention_gate(d, a.gate)
         st[a.gate] = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': a.by, 'note': a.note or ''}
+        if getattr(a, 'skip_retention', None): st[a.gate]['bo_qua_nhip'] = a.skip_retention
         hook = GATE_STATUS.get(a.gate)
     elif a.action == 'reset':
         st.pop(a.gate, None)
@@ -326,6 +366,92 @@ def cmd_style_check(a):
         s['style_check'] = (a.value == 'on')
         json.dump(s, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print('on' if s.get('style_check', True) else 'off')
+
+def cmd_retention_check(a):
+    """Bật/tắt kiểm nhịp giữ chân của kênh. Bật: chép mẫu câu theo ngôn ngữ kênh vào style.json, không đè giá trị kênh đã có."""
+    c = load(); m = missing(c)
+    if m: sys.exit('not set up, missing: ' + ', '.join(m))
+    f, s = _style_json(c)
+    if a.value:
+        r = s.get('retention') or {}
+        if a.value == 'on':
+            full = _ret().config(dict(s, retention={}))[1]
+            for k in full: r.setdefault(k, full[k])
+        r['enabled'] = a.value == 'on'; s['retention'] = r
+        json.dump(s, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+        if a.value == 'on' and (s.get('cta') or {}).get('soft_subscribe_after_opening', 'off') == 'off':
+            print('lưu ý: cta.soft_subscribe_after_opening đang là off nên vị trí lời mời đăng ký chỉ được nhắc (REVIEW), không chặn', file=sys.stderr)
+    print('on' if (s.get('retention') or {}).get('enabled') else 'off')
+
+def _video_text(c, so):
+    """(kịch bản chốt, đường dẫn SRT) của video: thư mục làm việc, hoặc thư mục giao hàng + gói nguồn nếu đã dọn."""
+    import tarfile
+    d = os.path.join(work_root(c), c.get('channel', ''), so); f = os.path.join(d, 'script', '08_final.txt')
+    text = open(f, encoding='utf-8').read() if os.path.exists(f) else None
+    srt = os.path.join(d, 'data', 'fixed.srt')
+    if not os.path.exists(srt): srt = next(iter(sorted(glob.glob(os.path.join(glob.escape(_dest(c, so)), so + '_*.srt')))), None)
+    if text is None and os.path.exists(_pack_path(c, so)):
+        with tarfile.open(_pack_path(c, so)) as t:
+            n = next((x for x in t.getmembers() if x.isfile() and x.name.endswith('script/08_final.txt')), None)
+            if n: text = t.extractfile(n).read().decode('utf-8')
+    return text, srt
+
+RET_HEAD = '## Giữ chân '
+
+def _ret_lessons(d):
+    """3 mục số liệu giữ chân gần nhất trong notebook.md của kênh."""
+    f = os.path.join(d, 'notebook.md')
+    if not os.path.exists(f): return []
+    b = [x.strip() for x in re.split(r'(?m)^(?=#{1,3} )', open(f, encoding='utf-8').read()) if x.startswith(RET_HEAD)]
+    return b[-3:]
+
+def cmd_retention(a):
+    """Ghi số liệu YouTube Studio của video đã đăng và ánh xạ các mốc rơi về đoạn kịch bản."""
+    import datetime
+    c = load()
+    old = os.path.join(work_root(c), c.get('channel', ''), a.so)
+    out = os.path.join(old, 'retention.json') if os.path.isdir(old) else os.path.join(_dest(c, a.so), DOCS, '%s_retention.json' % a.so)
+    if not os.path.isdir(_dest(c, a.so)) and not os.path.isdir(old): sys.exit('không có video %s ở kênh này' % a.so)
+    if a.avg_view_pct is None and a.avg_view_sec is None and not a.drops and not a.notes:
+        if not os.path.exists(out): sys.exit('chưa có số liệu của %s. Ghi: retention %s --avg-view-pct X --avg-view-sec Y [--drops 123,310] [--notes "..."]' % (a.so, a.so))
+        print(open(out, encoding='utf-8').read()); return
+    if a.avg_view_pct is not None and not 0 < a.avg_view_pct <= 100: sys.exit('--avg-view-pct phải trong khoảng 0–100')
+    try: drops = sorted({int(x) for x in a.drops.split(',') if x.strip()}) if a.drops else None
+    except ValueError: sys.exit('--drops là danh sách giây cách nhau dấu phẩy, vd 123,310,455')
+    rec = json.load(open(out, encoding='utf-8')) if os.path.exists(out) else {'so': a.so}
+    for k, v in (('avg_view_pct', a.avg_view_pct), ('avg_view_sec', a.avg_view_sec), ('notes', a.notes)):
+        if v is not None: rec[k] = v
+    text, srt = _video_text(c, a.so); m = _ret(); S = None
+    if text:
+        st, r = m.config(_style_json(c)[1]); S, dur, est, why = m.timeline(text, r, srt)
+        if est: print('CẢNH BÁO: không có SRT khớp kịch bản, vị trí là ước tính', file=sys.stderr)
+        rec['duration_sec'] = round(dur); rec['uoc_tinh'] = est
+    else: print('CẢNH BÁO: không tìm thấy kịch bản chốt nên không ánh xạ được về đoạn', file=sys.stderr)
+    def place(sec):
+        if not S: return {'giay': sec}
+        if sec > dur: sys.exit('mốc %d giây vượt thời lượng %s' % (sec, m.mmss(dur)))
+        s = m.locate(S, sec); return {'giay': sec, 'doan': s['para'], 'cau': s['text'], 'cau_truoc': S[max(0, S.index(s) - 1)]['text']}
+    if rec.get('avg_view_sec') is not None: rec['nguoi_xem_trung_binh_roi_di'] = place(rec['avg_view_sec'])
+    if drops: rec['drops'] = [place(x) for x in drops]
+    rec['cap_nhat'] = datetime.date.today().isoformat()
+    os.makedirs(os.path.dirname(out), exist_ok=True); json.dump(rec, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    # nối vào notebook: gạch đầu dòng bằng "*" và không dùng ngoặc kép thẳng, để check_script.py không hiểu nhầm là câu cần tránh
+    clean = lambda t: re.sub(r'\s+', ' ', str(t)).replace('"', "'")
+    pl = lambda p: '%s%s' % (m.mmss(p['giay']), ', đoạn %s%d: %s' % ('~' if rec.get('uoc_tinh') else '', p['doan'], clean(p['cau'])[:70]) if 'doan' in p else '')
+    L = ['%s%s (%s)' % (RET_HEAD, a.so, rec['cap_nhat'])]
+    if rec.get('avg_view_pct') is not None or rec.get('avg_view_sec') is not None:
+        L.append('* Xem trung bình: %s%s' % ('%g%%' % rec['avg_view_pct'] if rec.get('avg_view_pct') is not None else '', ' (%s)' % m.mmss(rec['avg_view_sec']) if rec.get('avg_view_sec') is not None else ''))
+    if 'nguoi_xem_trung_binh_roi_di' in rec: L.append('* Người xem trung bình rời đi ở ' + pl(rec['nguoi_xem_trung_binh_roi_di']))
+    for p in rec.get('drops', []): L.append('* Điểm rơi ' + pl(p))
+    if rec.get('notes'): L.append('* Bài học: ' + clean(rec['notes']))
+    d = os.path.dirname(_style_json(c)[0]); nf = os.path.join(d, 'notebook.md')
+    nb = open(nf, encoding='utf-8').read() if os.path.exists(nf) else ''
+    nb = re.sub(r'(?ms)^%s%s \(.*?(?=^#{1,3} |\Z)' % (re.escape(RET_HEAD), re.escape(a.so)), '', nb)
+    open(nf, 'w', encoding='utf-8').write(nb.rstrip() + '\n\n' + '\n'.join(L) + '\n')
+    print('đã ghi %s và notebook.md' % out); print('\n'.join(L[1:]))
+    if rec.get('drops') and S:
+        print('\nĐoạn làm người xem bỏ đi (câu ngay trước và câu đang đọc lúc rơi):')
+        for p in rec['drops']: print('- %s, đoạn %d%s\n    trước: %s\n    đang đọc: %s' % (m.mmss(p['giay']), p['doan'], ' (đoạn ước tính)' if rec['uoc_tinh'] else '', p['cau_truoc'], p['cau']))
 
 def cmd_auto(a):
     d = _vdir(a.so); f = os.path.join(d, 'VIDEO.json'); v = json.load(open(f, encoding='utf-8'))
@@ -1259,7 +1385,7 @@ def main():
     s = sp.add_parser('finish'); s.add_argument('so'); s.add_argument('--title', required=True); s.add_argument('--keyword'); s.add_argument('--minutes'); s.set_defaults(f=cmd_finish)
     sp.add_parser('install-env').set_defaults(f=cmd_install_env)
     sp.add_parser('style-path').set_defaults(f=cmd_style_path)
-    s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.add_argument('--external', action='store_true'); s.set_defaults(f=cmd_gate)
+    s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.add_argument('--external', action='store_true'); s.add_argument('--skip-retention', metavar='LÝ_DO', help='người dùng chấp nhận duyệt dù nhịp giữ chân chưa đạt'); s.set_defaults(f=cmd_gate)
     s = sp.add_parser('short'); s.add_argument('action', choices=['new', 'cut', 'plan', 'list', 'render', 'finish', 'library', 'burn']); s.add_argument('so', help='new/cut/plan/list: mã video chính; còn lại: mã Short (vd 005-S1)')
     s.add_argument('--start'); s.add_argument('--end'); s.add_argument('--goc', help='new: góc kể / ý chính của Short'); s.add_argument('--chinh-script', help='new: kịch bản chốt của video chính nếu không tự tìm được'); s.add_argument('--cap-y', type=int, default=1250); s.add_argument('--video', help='video chính (mặc định tự tìm)'); s.add_argument('--srt'); s.add_argument('--auto', choices=['on', 'off'])
     s.add_argument('--layout', choices=['blur', 'crop']); s.add_argument('--focus', type=float, help='crop: tiêu điểm ngang 0..1'); s.add_argument('--long', action='store_true'); s.add_argument('--no-snap', action='store_true')
@@ -1268,18 +1394,20 @@ def main():
     s = sp.add_parser('docs-dir'); s.add_argument('so'); s.set_defaults(f=cmd_docs_dir)
     s = sp.add_parser('short-library'); s.add_argument('action', choices=['template', 'init', 'list']); s.set_defaults(f=cmd_short_library)
     s = sp.add_parser('style-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_style_check)
+    s = sp.add_parser('retention-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_retention_check)
+    s = sp.add_parser('retention'); s.add_argument('so'); s.add_argument('--avg-view-pct', type=float); s.add_argument('--avg-view-sec', type=int); s.add_argument('--drops', help='các giây có điểm rơi, vd 123,310,455'); s.add_argument('--notes'); s.set_defaults(f=cmd_retention)
     s = sp.add_parser('new-video'); s.add_argument('--day-du', action='store_true', help='kênh mặc định clone nhanh nhưng video này làm đầy đủ'); s.add_argument('--clone', metavar='VIDEO_GOC', help='clone nhanh: link hoặc file video gốc (bắt buộc khi clone)'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)
     a = p.parse_args()
     if a.cmd not in ('use', 'add-channel', 'channels'):
         r = _migrate(_raw()); name, src = _session_channel(r)
         if a.channel: FORCE[0] = a.channel; src = 'tham số --channel'
-        elif getattr(a, 'so', None) and a.cmd not in ('new-video', 'restore'):
+        elif getattr(a, 'so', None) and a.cmd not in ('new-video', 'restore', 'retention'):   # retention: video thường đã dọn, số video trùng giữa các kênh
             v = _channel_of_video(a.so)
             if v: FORCE[0] = v; src = 'thư mục video'
         if len(r['channels']) > 1:
             # chọn lại ở MỖI lệnh; nhiều kênh mà session chưa gắn kênh thì việc ghi vào kênh chung rất dễ nhầm
-            guarded = a.cmd in ('new-video', 'set', 'init-tree', 'style-check') or (a.cmd == 'style' and a.action == 'use' and not a.video)
+            guarded = a.cmd in ('new-video', 'set', 'init-tree', 'style-check', 'retention-check', 'retention') or (a.cmd == 'style' and a.action == 'use' and not a.video)
             if guarded and src == 'chung': sys.exit('Có %d kênh (%s) mà session này chưa chọn kênh. Chạy: studio.py use "<kênh>" (chỉ đổi cho session này), hoặc thêm --channel "<kênh>".' % (len(r['channels']), ', '.join(r['channels'])))
             print('[kênh: %s (%s)]' % (FORCE[0] or name, src), file=sys.stderr)
     a.f(a)

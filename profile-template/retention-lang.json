@@ -1,0 +1,123 @@
+{
+  "_note": "Mẫu câu mặc định theo ngôn ngữ cho check_retention.py. Lệnh studio.py retention-check on chép phần của ngôn ngữ kênh vào style.json; từ đó kênh sửa bản của mình. Mọi mẫu là biểu thức chính quy.",
+  "vi": {
+    "units": "words",
+    "units_per_min": 250,
+    "metaphor_patterns": [
+      "như thể",
+      "giống như",
+      "ví như",
+      "chẳng khác (?:gì|nào)",
+      "(?:hãy )?(?:tưởng tượng|hình dung)[^.?!]{0,60}(?:là|như)",
+      "(?:coi|xem)[^.?!]{0,30}như(?: là)? (?:một|cái|chiếc)"
+    ],
+    "question_patterns": [
+      "\\?"
+    ],
+    "riddle_answer_patterns": [
+      "(?:câu trả lời|đáp án|lời giải)(?: đúng)? (?:là|nằm)"
+    ],
+    "number_patterns": [
+      "(?:[0-9][0-9.,]*|(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|mốt|lăm|trăm|nghìn|ngàn|linh|lẻ|rưỡi)(?: (?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|mốt|tư|lăm|trăm|nghìn|ngàn|linh|lẻ|rưỡi))*) ?(?:%|phần trăm|triệu|tỷ|tỉ|nghìn|ngàn|đồng|đô|lần|người|năm|tháng)(?: (?:tỷ|tỉ|triệu|đồng|đô|người|năm))*"
+    ],
+    "money_patterns": [
+      "(?:nghìn|ngàn|triệu|tỷ|tỉ) ?(?:đồng|đô|usd|yên)?",
+      "đồng\\b",
+      "\\bđô\\b",
+      "usd"
+    ],
+    "turn_patterns": [
+      "thế nhưng",
+      "hóa ra",
+      "hoá ra",
+      "ngược lại",
+      "không ngờ",
+      "bất ngờ",
+      "sự thật là"
+    ],
+    "subscribe_patterns": [
+      "đăng ký kênh",
+      "(?:bấm|nhấn|nút) đăng ký",
+      "subscribe"
+    ]
+  },
+  "ja": {
+    "units": "chars",
+    "units_per_min": 320,
+    "metaphor_patterns": [
+      "[のるた]ようなもの",
+      "(?:を|は、?よく)([^、。をは]{1,12})にたとえ",
+      "と(?:呼ぶことにします|思って(?:みて)?ください)",
+      "まるで[^。]{1,30}(?:よう|みたい)",
+      "みたいなもの"
+    ],
+    "question_patterns": [
+      "[？?]",
+      "(?:でしょう|ます|です|ません)か。?$",
+      "(?:どちら|いくら|なぜ|どこ|何|だれ)[^。]{0,20}でしょう。?$"
+    ],
+    "riddle_answer_patterns": [
+      "^(?:答え|正解)は"
+    ],
+    "number_patterns": [
+      "[0-9０-９〇一二三四五六七八九十百千]+(?:[.．・点][0-9０-９〇一二三四五六七八九十百千]+)?[万億]?[0-9０-９〇一二三四五六七八九十百千]*(?:円|人|軒|割|倍|パーセント|％|%|年(?!の)|か月|冊|件|世帯)",
+      "(?:四人に|三人に|十人に|百人に|二人に|ふたりに)(?:[0-9０-９〇一二三四五六七八九十百千]+人|ひとり|ふたり)"
+    ],
+    "money_patterns": [
+      "万円",
+      "千円",
+      "億円",
+      "百円",
+      "円(?:ほど|です|に|を|の|、|$)"
+    ],
+    "turn_patterns": [
+      "^ところが",
+      "^しかし",
+      "^でも",
+      "^反対に",
+      "^じつは",
+      "^それでも",
+      "^意外"
+    ],
+    "subscribe_patterns": [
+      "チャンネル登録",
+      "登録して"
+    ]
+  },
+  "en": {
+    "units": "words",
+    "units_per_min": 150,
+    "metaphor_patterns": [
+      "as if",
+      "just like (?:a|an|the)",
+      "is like (?:a|an|the)",
+      "think of (?:it|this|that|them) as",
+      "imagine [^.?!]{0,60}(?:is|as)"
+    ],
+    "question_patterns": [
+      "\\?"
+    ],
+    "riddle_answer_patterns": [
+      "the answer is"
+    ],
+    "number_patterns": [
+      "\\$?[0-9][0-9.,]* ?(?:%|percent|million|billion|thousand|dollars|times|people|years)?"
+    ],
+    "money_patterns": [
+      "\\$",
+      "dollars?",
+      "euros?",
+      "pounds?"
+    ],
+    "turn_patterns": [
+      "^but ",
+      "however",
+      "it turns out",
+      "surprisingly",
+      "the opposite"
+    ],
+    "subscribe_patterns": [
+      "subscribe"
+    ]
+  }
+}
