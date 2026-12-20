@@ -538,6 +538,11 @@ def _folder_name(c, so):
     if c.get('video_dir'): base = os.path.expanduser(c['video_dir'])
     else: base = os.path.join(os.path.expanduser(c['storage_dir']), c['channel'])
     names = [so + CLONE_MARK, so + CLONE_MARK + '-đã đăng', so, so + '-đã đăng']
+    if c.get('short_dir'):   # video đánh dấu "dang": "short" trong VIDEO.json giao vào <N>.3; đã dọn thư mục làm việc thì nhận theo thư mục có sẵn
+        sb = os.path.expanduser(c['short_dir'])
+        ex = next((n for n in names if os.path.isdir(os.path.join(sb, n))), None)
+        dang = _video_meta(c, so).get('dang')
+        if dang == 'short' or (ex and not dang and not any(os.path.isdir(os.path.join(base, n)) for n in names)): return sb, ex or so
     for n in names:   # thư mục "-đã đăng" là thư mục đã đổi tên sau khi đăng
         if os.path.isdir(os.path.join(base, n)): return base, n
     return base, (so + CLONE_MARK if _video_meta(c, so).get('clone_nguon') and c.get('kieu_video') != 'clone-nhanh' else so)   # kênh chuyên clone: không cần đánh dấu
