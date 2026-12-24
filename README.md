@@ -29,6 +29,9 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 ## Nhịp giữ chân (tùy chọn, mặc định tắt)
 `studio.py retention-check on` bật cho kênh đang chọn: dàn ý phải có bảng nhịp và nhãn, `check_retention.py` đo vị trí đáp án, mở đầu, con số mới, ví von, lời mời đăng ký; cổng dàn ý, đánh giá và chốt kịch bản bị chặn khi còn lỗi. Ngưỡng và mẫu câu nằm ở `style.json` → `retention`. Sau khi đăng: `studio.py --channel "<kênh>" retention 001 --avg-view-pct 30 --avg-view-sec 298 [--drops 123,310] --notes "…"`; ba mục gần nhất được nhắc khi viết kịch bản mới. Kiểm thử: `python3 -m unittest discover tests`.
 
+## Đoạn Huashu trong Lemo hỗn hợp
+`studio.py huashu install` cài Huashu Art Motion (MIT, github.com/alchaincyf/huashu-art-motion) ở bản đã ghim vào `~/.vox-total/vendor/` và vá phông, xuống dòng tiếng Việt. Khi dựng: `studio.py huashu render <số> --spec huashu/spec/<cảnh>.json [--alpha]`, rồi `studio.py huashu ghep <số>` phủ các đoạn lên video Lemo theo `huashu/ghep.tsv`. Cách chọn kiểu dựng: `styles/lemo-hon-hop/STYLE.md`.
+
 ## Dấu hiệu văn máy
 Ở bước chấm và sửa kịch bản, `check_ai_signs.py` đếm khuôn câu lặp quá dày, nhịp câu đều và khuôn đã dùng ở 3 video gần nhất; người chấm đọc thêm theo `skills/script/references/ai-signs.md`. Chỉ nhắc xem lại, không chặn cổng, không chấm phần trăm. Theo công tắc `style-check`; kênh chỉnh ở `style.json` → `ai_signs`.
 

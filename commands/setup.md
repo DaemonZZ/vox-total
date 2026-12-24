@@ -42,5 +42,5 @@ Hỏi lần lượt (AskUserQuestion, mỗi lượt vài câu), rồi ghi bằng
 9. **Phong cách dựng mặc định của kênh:** cho xem `studio.py style list`, hỏi chọn một (khi auto mode của video bật thì phong cách này được dùng tự động; khi tắt vẫn hỏi lại từng video). Ghi bằng `studio.py style use <mã>`.
 9b. **Phong cách thumbnail mặc định của kênh:** hỏi (AskUserQuestion) `anh-that` (ảnh chụp, ảnh vệ tinh có nguồn), `anh-ve` (AI tạo ảnh, minh họa), hay để trống (hỏi theo từng video). Ghi bằng `studio.py set thumb_style=<mã>`; để trống thì bỏ qua lệnh này, xóa mặc định cũ bằng `studio.py set thumb_style=`.
 10. Model theo giai đoạn: mặc định kịch bản dùng Opus, các bước còn lại dùng Sonnet (`studio.py model script|build`); đổi bằng `studio.py set model_script=<id> model_build=<id>` nếu người dùng muốn.
-11. Môi trường: `studio.py install-env` (venv, Playwright Chromium, kiểm ffmpeg).
+11. Môi trường: `studio.py install-env` (venv, Playwright Chromium, kiểm ffmpeg). Kênh dùng phong cách `lemo-hon-hop`: thêm `studio.py huashu install` (đoạn hoạt hình Huashu, khoảng 160 MB, tải từ GitHub ở bản đã ghim).
 Cuối cùng chạy `studio.py status` và báo mục còn thiếu.

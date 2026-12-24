@@ -467,6 +467,33 @@ def cmd_retention(a):
         print('\nĐoạn làm người xem bỏ đi (câu ngay trước và câu đang đọc lúc rơi):')
         for p in rec['drops']: print('- %s, đoạn %d%s\n    trước: %s\n    đang đọc: %s' % (m.mmss(p['giay']), p['doan'], ' (đoạn ước tính)' if rec['uoc_tinh'] else '', p['cau_truoc'], p['cau']))
 
+def _huashu():
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('huashu', os.path.join(ROOT, 'tools', 'huashu.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
+
+def cmd_huashu(a):
+    """Đoạn hoạt hình Huashu Art Motion cho phong cách lemo-hon-hop: install | status | render | ghep."""
+    m = _huashu()
+    if a.action in ('install', 'status'):
+        print(json.dumps(m.install() if a.action == 'install' else m.status(), ensure_ascii=False, indent=2)); return
+    if not a.so: sys.exit('cần mã video: studio.py huashu %s <số> ...' % a.action)
+    d = _vdir(a.so)
+    if a.action == 'render':
+        if not a.spec: sys.exit('cần --spec <file spec.json> (đặt trong <video>/huashu/spec/)')
+        name = os.path.splitext(os.path.basename(a.spec))[0]
+        out = a.out or os.path.join(d, 'huashu', 'out', name + ('_soi' if a.stills else ('.mov' if a.alpha else '.mp4')))
+        print('đã render ->', m.render(a.spec, out, alpha=a.alpha, stills=a.stills))
+    else:
+        base = a.base or os.path.join(d, 'lemo', 'out', 'video.mp4'); lst = a.list or os.path.join(d, 'huashu', 'ghep.tsv')
+        out = a.out or os.path.join(d, 'lemo', 'out', 'video_huashu.mp4')
+        for x in (base, lst):
+            if not os.path.exists(x): sys.exit('không có %s' % x)
+        spans, warn = m.splice(base, lst, out)
+        for s0, s1, f in spans: print('  %6.2f–%6.2f  %s' % (s0, s1, os.path.basename(str(f))))
+        for w in warn: print('CẢNH BÁO:', w, file=sys.stderr)
+        print('đã ghép %d đoạn -> %s' % (len(spans), out))
+
 def cmd_auto(a):
     d = _vdir(a.so); f = os.path.join(d, 'VIDEO.json'); v = json.load(open(f, encoding='utf-8'))
     if a.value: v['auto'] = (a.value == 'on'); json.dump(v, open(f, 'w', encoding='utf-8'), indent=2)
@@ -612,7 +639,7 @@ def cmd_export(a):
     print(json.dumps(out, ensure_ascii=False, indent=2))
     sys.exit(0 if ok else 1)
 
-REBUILDABLE = ('out/chunks', 'out/audio', 'out/shots', 'out/lemo', 'out/broll')
+REBUILDABLE = ('out/chunks', 'out/audio', 'out/shots', 'out/lemo', 'out/broll', 'huashu/out')
 
 def cmd_archive(a):
     c = load(); d = _vdir(a.so); dest = _dest(c, a.so)
@@ -1416,6 +1443,8 @@ def main():
     s = sp.add_parser('retention-check'); s.add_argument('value', nargs='?', choices=['on','off']); s.set_defaults(f=cmd_retention_check)
     s = sp.add_parser('retention'); s.add_argument('so'); s.add_argument('--avg-view-pct', type=float); s.add_argument('--avg-view-sec', type=int); s.add_argument('--drops', help='các giây có điểm rơi, vd 123,310,455'); s.add_argument('--notes'); s.set_defaults(f=cmd_retention)
     s = sp.add_parser('new-video'); s.add_argument('--day-du', action='store_true', help='kênh mặc định clone nhanh nhưng video này làm đầy đủ'); s.add_argument('--clone', metavar='VIDEO_GOC', help='clone nhanh: link hoặc file video gốc (bắt buộc khi clone)'); s.add_argument('--auto', choices=['on','off']); s.add_argument('--redo', action='store_true'); s.add_argument('so'); s.add_argument('--short', action='store_true'); s.set_defaults(f=cmd_new_video)
+    s = sp.add_parser('huashu', help='đoạn hoạt hình Huashu Art Motion cho lemo-hon-hop'); s.add_argument('action', choices=['install', 'status', 'render', 'ghep']); s.add_argument('so', nargs='?')
+    s.add_argument('--spec'); s.add_argument('--alpha', action='store_true'); s.add_argument('--stills', help='render: chỉ xuất ảnh ở các giây này, vd 0.5,2,4'); s.add_argument('--out'); s.add_argument('--base', help='ghep: video Lemo (mặc định lemo/out/video.mp4)'); s.add_argument('--list', help='ghep: danh sách (mặc định huashu/ghep.tsv)'); s.set_defaults(f=cmd_huashu)
     s = sp.add_parser('progress'); s.add_argument('so'); s.set_defaults(f=cmd_progress)
     a = p.parse_args()
     if a.cmd not in ('use', 'add-channel', 'channels'):
