@@ -10,10 +10,9 @@ title = m.group(1).strip() if m else None
 if not title: err.append('no recommended title found under a Title (or Tiêu đề) heading')
 else:
     n = len(title)
-    if n > 70: err.append(f'title {n} chars (>70): {title}')
-    if 60 < n <= 70: rev.append(f'title {n} chars: aim for <= 60, phones cut the rest')
-    if k not in title.lower(): err.append('main keyword missing from title')
-    elif title.lower().index(k) > n / 2: rev.append('keyword is in the second half of the title')
+    if n > 100: rev.append(f'title {n} chars: YouTube shows about 100 at most; long titles are cut on phones (not an error)')
+    if k not in title.lower(): rev.append('main keyword not in the title (allowed; make sure it is in the thumbnail/description/tags)')
+    elif title.lower().index(k) > n / 2: rev.append('keyword is in the second half of the title (allowed)')
 d = re.search(r'(?ms)^## [^\n]*(?:[Dd]escription|[Mm]ô tả)[^\n]*\n(.*?)(?=^## |\Z)', t)
 if not d: err.append('no Description (or Mô tả) section')
 else:

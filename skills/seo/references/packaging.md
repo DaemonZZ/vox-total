@@ -7,14 +7,14 @@ Viewers decide from the thumbnail and the title together. Both are designed **be
 2. Rivals: `so_canh.py` of the youtube-thumbnail skill (command in its SKILL.md, step 1), output in `thumb/doi-thu/`. Look at the picture.
 3. The channel's CTR log: `<studio.py style-path>/ctr-log.md`. Missing: create it from the table below. The channel's YouTube URL is on its first line; ask the user once if it is unknown.
 
-## Title rules added for CTR
-- Aim for ≤ 60 characters (hard limit 70). The first ~45 characters must carry the keyword **and** a reason to click.
+## Title ideas for CTR (suggestions only, nothing here blocks a title; free creativity since 26/12/2026)
+- Length is free; shorter titles read better on phones, but a longer one is fine when the idea needs it. The first ~45 characters must carry the keyword **and** a reason to click.
 - **Clear before clever:** from the title alone a stranger can say what the whole video is about (not one detail of it). Full, plain sentence; the striking fact goes on the thumbnail. The thumbnail text must also make sense on its own: who or what, and what happened.
 - The three title options use three **different reasons to click** (e.g. money lost, a paradox, what it means for the viewer), not three wordings of one.
 - Not more than half of the meaningful words on the thumbnail may repeat in the title.
 - No table-of-contents titles ("History of X", "X: the journey from A to B") and no little-known term in first place when autocomplete shows nobody searches it.
 - Compare with the titles in `doi_thu.md`: if ours could be swapped with one of them unnoticed, find another angle.
-- True first: the video must answer what the pair promises. YouTube names high CTR with low average view duration as a sign of clickbait and shows such videos less.
+- **Still fixed:** true first: the video must answer what the pair promises. YouTube names high CTR with low average view duration as a sign of clickbait and shows such videos less.
 
 ## After publishing: the CTR log
 When the user gives numbers (or the YouTube connector works), append a row. Never fill a number nobody gave.

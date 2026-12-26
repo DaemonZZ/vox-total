@@ -22,7 +22,7 @@ Reply in the user's language. Two kinds, chosen with the command:
 2. **Script** (skill `script`, `references/entry-short.md`): choose ONE angle → `cluster_chosen`; style analysis + outline → `outline_approved`; one part `p0.txt`; review ≥ 2 rounds; fact-check; final → `script_locked`. No keyword/cluster research step (SEO research comes later).
 3. **Produce** (skill `produce`, `references/short.md`): voice → storyboard (vertical) → assets → scenes rendered 1080×1920 → audio mix → `studio.py short burn <id>` (captions, logo, loudness, 1080×1920 check) → preview → final. `build_go` rule as in the main video.
 4. **Thumbnail** (skill `thumbnail`): **portrait only**, `thumbnail_portrait_text.png` and `_notext.png`; no landscape.
-5. **SEO** (skill `seo`, `references/short.md`): research is still mandatory, with sources; **no chapters** (`chapters_filled` is not asked for a Short); title ≤ 60 characters; description links to the main video; hashtags with `#Shorts`.
+5. **SEO** (skill `seo`, `references/short.md`): research is still mandatory, with sources; **no chapters** (`chapters_filled` is not asked for a Short); title length free; description links to the main video; hashtags with `#Shorts`.
 6. **Deliver** (skill `publish`): `studio.py finish <id> --title "<Short title>"` or `export` as usual; files go to the `N.3` folder, the Short library row becomes "Sẵn sàng đăng". Clean-up and "Đã đăng" follow the same rules as the main video.
 7. Gates, auto mode, run-through between stages: exactly as in skill `script` ("Auto mode: không dừng giữa các bước"); `studio.py progress <id>` shows the next step.
 

@@ -44,3 +44,6 @@ Chỉ làm **ảnh dọc 1080×1920**: `thumbnail_portrait_text.png` và `thumbn
 
 ## Where the documents go
 The option sheet / prompts Doc for the user is created in `studio.py docs-dir <id>` (the video's `Tài liệu` folder), not loose in `N.1 - Kịch bản`.
+
+## Tự do sáng tạo (mọi kênh, từ 26/12/2026)
+Quy tắc thiết kế của skill `youtube-thumbnail` (mã D, S, B, C, F, M, T, K), các cổng kiểm và điểm số chỉ là **gợi ý, không chặn**. Người làm tự quyết bố cục, màu, font, chữ, phong cách, độ dài tiêu đề. Cổng `thumb_checks_passed` chỉ cần ghi lại các điểm yếu đã soi (kể cả khi chọn giữ), không cần làm lại vì một mã ❌. Giữ cố định: nói thật, kích thước xuất, font đủ dấu, quyền ảnh, yêu cầu trực tiếp của người dùng.
