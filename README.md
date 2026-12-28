@@ -43,3 +43,10 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 `commands/` lệnh · `skills/` 5 skill (script, produce, thumbnail, seo, publish) · `providers/` voice/ảnh/animation · `styles/` phong cách · `library-template/` mẫu cột Sheet thư viện (chung mọi kênh, có cột Ưu tiên Cao/Vừa và cột Loại Gốc/Clone) · `template/` engine dựng · `bin/studio.py` cấu hình · `hooks/`.
 
 Trạng thái: v0.1 khung; nội dung quy trình chuyển dần từ vox-video.
+
+## Plugin cần kèm (từ 0.14.0)
+Bước thumbnail và SEO dùng plugin `youtube-thumbnail` (2.0.0 trở lên):
+```
+claude plugin marketplace add DaemonZZ/youtube-thumbnail-plugin
+claude plugin install youtube-thumbnail@thumbskill
+```

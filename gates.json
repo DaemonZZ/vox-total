@@ -178,8 +178,8 @@
       "id": "thumb_checks_passed",
       "skill": "thumbnail",
       "type": "agent",
-      "label": "Ảnh nền (cổng 2) và ảnh hoàn chỉnh (cổng 3, V1–V3) không còn mục ❌",
-      "escalate_if": "còn mục chưa đạt sau 3 lần vẽ lại"
+      "label": "Đã mở ảnh hoàn chỉnh cạnh đối thủ ở cỡ điện thoại và ghi lại chỗ còn yếu",
+      "escalate_if": "ảnh vẫn không đọc được hoặc sai nội dung sau 3 lần vẽ lại"
     },
     {
       "id": "thumb_approved",
