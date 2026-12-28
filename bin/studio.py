@@ -317,6 +317,15 @@ def _retention_gate(d, gid):
             elif float(pts[-1].replace(',', '.')) < r['min_review_score']: err.append('điểm nhóm Giữ chân %s/10, dưới ngưỡng %s (điểm trung bình đạt cũng không qua)' % (pts[-1], r['min_review_score']))
     if err: sys.exit('chưa thể duyệt %s, nhịp giữ chân chưa đạt:\n- %s\nSửa rồi duyệt lại. Chỉ khi người dùng chủ động chấp nhận: --by user --skip-retention "<lý do>"' % (gid, '\n- '.join(err)))
 
+def _titles_gate(d, gid):
+    """Cổng chọn tiêu đề chỉ qua khi script/data/titles.md cho thấy đã đi đủ quy trình (skills/seo/scripts/check_titles.py)."""
+    if gid not in ('thumb_concept', 'seo_title'): return
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('check_titles', os.path.join(ROOT, 'skills', 'seo', 'scripts', 'check_titles.py'))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    err = m.check(open(os.path.join(d, 'script', 'data', 'titles.md'), encoding='utf-8').read())
+    if err: sys.exit('chưa thể duyệt %s, tiêu đề chưa đi đủ quy trình:\n- %s\nMẫu: skills/seo/references/titles-template.md. Người dùng tự viết tiêu đề thì ghi dòng "Người dùng tự đặt: <tiêu đề>"' % (gid, '\n- '.join(err)))
+
 def _prereq(d, g, gid, st):
     """Chặn duyệt cổng khi thiếu file bắt buộc hoặc cổng trước chưa duyệt."""
     n = gid.split(':', 1)[1] if ':' in gid else ''
@@ -358,6 +367,7 @@ def cmd_gate(a):
             if not os.path.exists(os.path.join(d, 'script', '08_final.txt')): sys.exit('thiếu script/08_final.txt')
         else:
             _prereq(d, g, a.gate, st)
+            _titles_gate(d, a.gate)
             skip = getattr(a, 'skip_retention', None)
             if skip and a.by != 'user': sys.exit('--skip-retention cần người dùng quyết: --by user')
             if not skip: _retention_gate(d, a.gate)

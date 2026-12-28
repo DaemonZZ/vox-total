@@ -172,7 +172,10 @@
       "id": "thumb_concept",
       "skill": "thumbnail",
       "type": "user",
-      "label": "Chọn cặp tiêu đề + thumbnail A/B/C (luôn hỏi, kể cả auto mode, không vẽ trước mốc này)"
+      "label": "Chọn cặp tiêu đề + thumbnail A/B/C (luôn hỏi, kể cả auto mode, không vẽ trước mốc này)",
+      "requires": [
+        "script/data/titles.md"
+      ]
     },
     {
       "id": "thumb_checks_passed",
@@ -208,6 +211,7 @@
       "label": "Chọn tiêu đề (và chữ thumbnail nếu còn mở) và duyệt metadata",
       "requires": [
         "script/data/seo-keywords.md",
+        "script/data/titles.md",
         "script/tags.txt",
         "script/10_metadata.md"
       ],
