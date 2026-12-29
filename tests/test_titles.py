@@ -33,12 +33,23 @@ class Gates(unittest.TestCase):
             (d/'home/config.json').write_text(json.dumps({'version': 2, 'active': 'K', 'channels': {'K': c}})); (v/'VIDEO.json').write_text('{"so":"009","auto":true}')
             (v/'gates.json').write_text('{"seo_research": {}}'); [(v/'script'/n).write_text('x') for n in ('tags.txt', '10_metadata.md', 'data/seo-keywords.md')]
             e = dict(os.environ, VOX_TOTAL_HOME=str(d/'home'), PYTHONDONTWRITEBYTECODE='1'); e.pop('CLAUDE_CODE_SESSION_ID', None); e.pop('VOX_CHANNEL', None)
-            def ap(g):
-                p = subprocess.run([sys.executable, str(ROOT/'bin/studio.py'), 'gate', 'approve', '009', g, '--by', 'user'], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8'); return p.returncode, p.stdout + p.stderr
+            def ap(g, *x):
+                p = subprocess.run([sys.executable, str(ROOT/'bin/studio.py'), 'gate', 'approve', '009', g, '--by', 'user', *x], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8'); return p.returncode, p.stdout + p.stderr
             for g in ('thumb_concept', 'seo_title'):
                 f = v/'script/data/titles.md'; f.unlink() if f.exists() else None
                 c, o = ap(g); self.assertEqual(c, 1); self.assertIn('titles.md', o)
                 f.write_text('## Nháp\n1. một câu\n', encoding='utf-8'); c, o = ap(g); self.assertEqual(c, 1); self.assertIn('chưa đi đủ quy trình', o)
-                f.write_text(doc(), encoding='utf-8'); c, o = ap(g); self.assertEqual(c, 0, o)
+                f.write_text(doc(), encoding='utf-8')
+                if g == 'seo_title':   # metadata giả không đủ bước: cổng bước chặn, chỉ người dùng bỏ qua được
+                    c, o = ap(g); self.assertEqual(c, 1); self.assertIn('còn thiếu bước', o)
+                    c, o = ap(g, '--skip-steps', 'thử'); self.assertEqual(c, 0, o)
+                else: c, o = ap(g); self.assertEqual(c, 0, o)
+            # cổng bước: thumbnail cần soi bản cuối; SEO cần đủ sáu loại nguồn
+            (v/'gates.json').write_text('{"seo_research": {}, "thumb_concept": {}}'); (v/'thumb').mkdir()
+            c, o = ap('thumb_approved'); self.assertEqual(c, 1); self.assertIn('so_canh.png', o)
+            ev = v/'script/data/seo-keywords.md'; ev.write_text('gợi ý YouTube, gợi ý Google, top video', encoding='utf-8')
+            (v/'gates.json').write_text('{"script_locked": {}}'); c, o = ap('seo_research'); self.assertEqual(c, 1); self.assertIn('Trends', o)
+            ev.write_text('gợi ý YouTube; gợi ý Google; Mọi người cũng hỏi: không lấy được; top video (so_canh); tags video top (yt-dlp); Google Trends: không lấy được', encoding='utf-8')
+            c, o = ap('seo_research'); self.assertEqual(c, 0, o)
 
 if __name__ == '__main__': unittest.main()

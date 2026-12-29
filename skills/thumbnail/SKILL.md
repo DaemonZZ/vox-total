@@ -34,6 +34,8 @@ Run `studio.py model build` and switch with `set_session_model` if the session r
 | `thumb_concept` | **user** | The user picks A, B or C (or mixes): thumbnail idea **and** its title. Never draw before this, even in auto mode (a trial composite of already found photos for `anh-that` is part of the options, not drawing). |
 | `thumb_checks_passed` | **agent** | The finished image was opened next to rivals at phone size and the weak points are written in the note. Escalate if it is unreadable or shows the wrong thing after 3 redraws. |
 | `thumb_approved` | **user** | The user approves the final images. |
+
+**The tool checks the steps, not only the files** (`gate approve` refuses, `--by user --skip-steps "<reason>"` is the only way past): `thumb_checks_passed` and `thumb_approved` need the four final files and `thumb/so_canh.png` + `thumb/tv.png` made **after** the last change of the final images (re-run `so_canh.py --anh <landscape text>` after every redraw or variant, copy `so_canh.png`, `tv.png`, `doi_thu.md` into `thumb/`); `thumb_approved` also needs `thumb_checks_passed` recorded after the last image change, the Doc `<id> - Thumbnail + tiêu đề: …` in the video's `Tài liệu/` (Drive storage) and the video's row in the channel's CTR book (`so_ctr.py "<channel>" ghi --video <id> …`). Before asking the user to approve, end the message with a short "Đã rà quy trình" list (each step ✓/✗).
 Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice / weak points>"`. After each step: `studio.py note <id> "<what changed>"`.
 
 ## Auto mode: không dừng giữa các bước (chạy liền)

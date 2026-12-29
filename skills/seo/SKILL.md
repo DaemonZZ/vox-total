@@ -22,6 +22,8 @@ Channel: every `studio.py` command re-reads the session's channel and prints `[k
 |---|---|---|
 | `seo_research` | **agent** | Keyword research done from at least 4 kinds of web source, raw evidence saved in `script/data/seo-keywords.md`, every tag has a source row, `check_tags.py --evidence … --main …` passes. Escalate if fewer than 4 source kinds could be used or the main keyword shows no real demand. |
 | `seo_title` | **user** | The user picks the title (and thumbnail text if still open) and approves the metadata. |
+
+**The tool checks the steps, not only the files** (`gate approve` refuses, `--by user --skip-steps "<reason>"` is the only way past): `seo_research` and `seo_title` need `seo-keywords.md` to name all six source kinds (YouTube suggest, Google suggest, "People also ask" or its stand-in, top videos, tags of top videos, Trends), each with its result or a plain "không lấy được" and what replaced it; `seo_title` also runs `check_metadata.py` (0 errors), needs section 8 to declare altered/synthetic content (AI images, synthetic voice, AI music) and, when the video has a vertical version (`script/short/` or `out/*doc*.mp4`), a section "Bản dọc" (title, caption, hashtags with `#Shorts`, tags). Before asking the user, open the locked metadata Doc of the channel's previous video and match it section by section; end the message with a short "Đã rà quy trình" list (each step ✓/✗).
 | `chapters_filled` | **agent** | Chapter times come from the **final** SRT, each checked by reading the cues around it. Escalate if any chapter is more than 10 s off the real content. |
 Record with `studio.py gate approve <id> <gate> --by user|agent --note "<choice / evidence>"`.
 

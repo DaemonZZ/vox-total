@@ -326,6 +326,63 @@ def _titles_gate(d, gid):
     err = m.check(open(os.path.join(d, 'script', 'data', 'titles.md'), encoding='utf-8').read())
     if err: sys.exit('chưa thể duyệt %s, tiêu đề chưa đi đủ quy trình:\n- %s\nMẫu: skills/seo/references/titles-template.md. Người dùng tự viết tiêu đề thì ghi dòng "Người dùng tự đặt: <tiêu đề>"' % (gid, '\n- '.join(err)))
 
+def _steps_gate(d, gid, st, so):
+    """Cổng thumbnail và SEO chỉ qua khi các bước hay bị sót đã có dấu vết thật (không chỉ có file kết quả).
+    Chỉ người dùng mới bỏ qua được: --by user --skip-steps "<lý do>"."""
+    if gid not in ('thumb_checks_passed', 'thumb_approved', 'seo_research', 'seo_title'): return
+    c = load(); err = []; sh = bool(_vmeta(d).get('short'))
+    tdir = os.path.join(d, 'thumb')
+    want = ['thumbnail_portrait_text.png', 'thumbnail_portrait_notext.png'] if sh else \
+           ['thumbnail_landscape_text.png', 'thumbnail_landscape_notext.png', 'thumbnail_portrait_text.png', 'thumbnail_portrait_notext.png']
+    thumbs = [os.path.join(tdir, f) for f in want]
+    newest = max([os.path.getmtime(f) for f in thumbs if os.path.exists(f)] or [0])
+    if gid in ('thumb_checks_passed', 'thumb_approved'):
+        miss = [f for f in want if not os.path.exists(os.path.join(tdir, f))]
+        if miss: err.append('thiếu ảnh cuối trong thumb/: ' + ', '.join(miss))
+        for f in ('so_canh.png', 'tv.png'):
+            p = os.path.join(tdir, f)
+            if not os.path.exists(p): err.append('chưa soi bản cuối cạnh đối thủ: thiếu thumb/%s (chạy so_canh.py --anh <ảnh ngang có chữ> rồi chép so_canh.png, tv.png, doi_thu.md vào thumb/)' % f)
+            elif os.path.getmtime(p) + 1 < newest: err.append('thumb/%s cũ hơn ảnh cuối: ảnh đã đổi sau lần soi, soi lại bản đang dùng' % f)
+    if gid == 'thumb_approved':
+        ck = st.get('thumb_checks_passed')
+        if ck:
+            import datetime
+            if datetime.datetime.fromisoformat(ck['at']).timestamp() + 1 < newest:
+                err.append('thumb_checks_passed được ghi trước khi ảnh cuối đổi: reset rồi soi và ghi lại cho đúng bản')
+        if c.get('storage') == 'drive':
+            docs = os.path.join(_dest(c, so), DOCS)
+            if not glob.glob(os.path.join(glob.escape(docs), '%s - Thumbnail*' % so)):
+                err.append('chưa có Doc "%s - Thumbnail + tiêu đề: …" trong Tài liệu (phương án, lượt chọn, bản cuối, kết quả soi)' % so)
+        ctr = os.path.expanduser('~/.youtube-thumbnail/ctr')
+        if os.path.isdir(ctr):
+            f = os.path.join(ctr, c.get('channel', '').lower().replace(' ', '-') + '.csv')
+            rows = open(f, encoding='utf-8').read() if os.path.exists(f) else ''
+            if not re.search(r'(?m)^[^\n]*\b%s\b' % re.escape(so), rows):
+                err.append('chưa ghi video %s vào sổ CTR (so_ctr.py "<kênh>" ghi --video %s --tieu-de … --chu … --anh …)' % (so, so))
+    if gid in ('seo_research', 'seo_title'):
+        ev = os.path.join(d, 'script', 'data', 'seo-keywords.md')
+        t = open(ev, encoding='utf-8').read().lower() if os.path.exists(ev) else ''
+        kinds = {'gợi ý YouTube': r'youtube', 'gợi ý Google': r'google', 'câu hỏi người tìm ("Mọi người cũng hỏi" hoặc nguồn thay thế)': r'mọi người cũng hỏi|people also ask|paa',
+                 'top video': r'top video|so_canh|ytsearch', 'tags của video top': r'tags?\b.*(video top|yt-dlp)|yt-dlp', 'xu hướng (Trends)': r'trends|xu hướng'}
+        lack = [k for k, rx in kinds.items() if not re.search(rx, t)]
+        if lack: err.append('seo-keywords.md không nhắc tới nguồn: %s (đã dùng thì ghi kết quả, không lấy được thì ghi rõ "không lấy được" và thay bằng gì)' % '; '.join(lack))
+    if gid == 'seo_title':
+        mf = os.path.join(d, 'script', '10_metadata.md')
+        md = open(mf, encoding='utf-8').read()
+        kw = re.search(r'(?im)^\s*-\s*\*\*main:\*\*\s*(.+)$', md)
+        if kw:
+            import subprocess
+            r = subprocess.run([sys.executable, os.path.join(ROOT, 'skills', 'seo', 'scripts', 'check_metadata.py'), mf, '--keyword', kw.group(1).strip()] + (['--short'] if sh else []), capture_output=True, text=True)
+            if r.returncode != 0 or re.search(r'(?m)^ERROR', r.stdout): err.append('check_metadata.py còn lỗi:\n  ' + '\n  '.join(l for l in r.stdout.splitlines() if l.startswith('ERROR')))
+        else: err.append('10_metadata.md thiếu dòng "- **Main:** <từ khóa chính>"')
+        s8 = re.search(r'(?ims)^##\s*8\..*?(?=^##\s)', md)
+        if not s8 or not re.search(r'(?i)\bAI\b|tổng hợp|altered|synthetic', s8.group(0)):
+            err.append('mục 8 (cài đặt đăng) chưa khai báo nội dung thay đổi hoặc tổng hợp (hình AI, giọng tổng hợp, nhạc AI)')
+        doc = (not sh) and (os.path.isdir(os.path.join(d, 'script', 'short')) or glob.glob(os.path.join(glob.escape(d), 'out', '*doc*.mp4')))
+        if doc and not re.search(r'(?im)^##\s*\d+\.\s*.*(bản dọc|short)', md):
+            err.append('video có bản dọc mà 10_metadata.md chưa có mục "Bản dọc" (tiêu đề, caption, hashtag #Shorts, tags)')
+    if err: sys.exit('chưa thể duyệt %s, còn thiếu bước:\n- %s\nLàm bù rồi duyệt lại. Chỉ khi người dùng chủ động chấp nhận: --by user --skip-steps "<lý do>"' % (gid, '\n- '.join(err)))
+
 def _prereq(d, g, gid, st):
     """Chặn duyệt cổng khi thiếu file bắt buộc hoặc cổng trước chưa duyệt."""
     n = gid.split(':', 1)[1] if ':' in gid else ''
@@ -368,11 +425,15 @@ def cmd_gate(a):
         else:
             _prereq(d, g, a.gate, st)
             _titles_gate(d, a.gate)
+            ss = getattr(a, 'skip_steps', None)
+            if ss and a.by != 'user': sys.exit('--skip-steps cần người dùng quyết: --by user')
+            if not ss: _steps_gate(d, a.gate, st, a.so)
             skip = getattr(a, 'skip_retention', None)
             if skip and a.by != 'user': sys.exit('--skip-retention cần người dùng quyết: --by user')
             if not skip: _retention_gate(d, a.gate)
         st[a.gate] = {'at': datetime.datetime.now().isoformat(timespec='seconds'), 'by': a.by, 'note': a.note or ''}
         if getattr(a, 'skip_retention', None): st[a.gate]['bo_qua_nhip'] = a.skip_retention
+        if getattr(a, 'skip_steps', None): st[a.gate]['bo_qua_buoc'] = a.skip_steps
         hook = GATE_STATUS.get(a.gate)
     elif a.action == 'reset':
         st.pop(a.gate, None)
@@ -1441,7 +1502,7 @@ def main():
     s = sp.add_parser('finish'); s.add_argument('so'); s.add_argument('--title', required=True); s.add_argument('--keyword'); s.add_argument('--minutes'); s.set_defaults(f=cmd_finish)
     sp.add_parser('install-env').set_defaults(f=cmd_install_env)
     sp.add_parser('style-path').set_defaults(f=cmd_style_path)
-    s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.add_argument('--external', action='store_true'); s.add_argument('--skip-retention', metavar='LÝ_DO', help='người dùng chấp nhận duyệt dù nhịp giữ chân chưa đạt'); s.set_defaults(f=cmd_gate)
+    s = sp.add_parser('gate'); s.add_argument('action', choices=['list','approve','check','reset']); s.add_argument('so'); s.add_argument('gate', nargs='?'); s.add_argument('--note'); s.add_argument('--by', choices=['user','agent']); s.add_argument('--external', action='store_true'); s.add_argument('--skip-retention', metavar='LÝ_DO', help='người dùng chấp nhận duyệt dù nhịp giữ chân chưa đạt'); s.add_argument('--skip-steps', metavar='LÝ_DO', help='người dùng chấp nhận duyệt cổng thumbnail/SEO dù còn thiếu bước'); s.set_defaults(f=cmd_gate)
     s = sp.add_parser('short'); s.add_argument('action', choices=['new', 'cut', 'plan', 'list', 'render', 'finish', 'library', 'burn']); s.add_argument('so', help='new/cut/plan/list: mã video chính; còn lại: mã Short (vd 005-S1)')
     s.add_argument('--start'); s.add_argument('--end'); s.add_argument('--goc', help='new: góc kể / ý chính của Short'); s.add_argument('--chinh-script', help='new: kịch bản chốt của video chính nếu không tự tìm được'); s.add_argument('--cap-y', type=int, default=1250); s.add_argument('--video', help='video chính (mặc định tự tìm)'); s.add_argument('--srt'); s.add_argument('--auto', choices=['on', 'off'])
     s.add_argument('--layout', choices=['blur', 'crop']); s.add_argument('--focus', type=float, help='crop: tiêu điểm ngang 0..1'); s.add_argument('--long', action='store_true'); s.add_argument('--no-snap', action='store_true')
