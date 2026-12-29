@@ -14,3 +14,4 @@ out/
 # keep bundled sound effects
 !template/audio/sfx/
 !template/audio/sfx/*
+.render.html

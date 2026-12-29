@@ -32,6 +32,8 @@ Phong cách dựng mặc định: **Lemo hỗn hợp** (nền giấy cắt dán 
 ## Đoạn Huashu trong Lemo hỗn hợp
 `studio.py huashu install` cài Huashu Art Motion (MIT, github.com/alchaincyf/huashu-art-motion) ở bản đã ghim vào `~/.vox-total/vendor/` và vá phông, xuống dòng tiếng Việt. Khi dựng: `studio.py huashu render <số> --spec huashu/spec/<cảnh>.json [--alpha]`, rồi `studio.py huashu ghep <số>` phủ các đoạn lên video Lemo theo `huashu/ghep.tsv`. Cách chọn kiểu dựng: `styles/lemo-hon-hop/STYLE.md`.
 
+Phong cách `ban-do-mau-nuoc` (Bản đồ màu nước vẽ tay): bản đồ phẳng vẽ bằng canvas trên giấy màu nước, bờ biển Natural Earth 1:10m, Hoàng Sa và Trường Sa tự vẽ, khổ ngang và dọc. Bộ vẽ ở `styles/ban-do-mau-nuoc/engine/`, cách dùng trong `styles/ban-do-mau-nuoc/STYLE.md`; đoạn bản đồ ghép vào video Lemo bằng `studio.py huashu ghep`.
+
 ## Dấu hiệu văn máy
 Ở bước chấm và sửa kịch bản, `check_ai_signs.py` đếm khuôn câu lặp quá dày, nhịp câu đều và khuôn đã dùng ở 3 video gần nhất; người chấm đọc thêm theo `skills/script/references/ai-signs.md`. Chỉ nhắc xem lại, không chặn cổng, không chấm phần trăm. Theo công tắc `style-check`; kênh chỉnh ở `style.json` → `ai_signs`.
 
